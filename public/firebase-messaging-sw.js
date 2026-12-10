@@ -45,27 +45,21 @@ const messaging = firebase.messaging();
 const KINDS = ['attendance', 'dollars', 'homework', 'announcement', 'chat', 'complaint', 'schedule', 'finance', 'student', 'teacher', 'report'];
 const KIND = type => (KINDS.includes(type) ? type : 'default');
 
-// Show notification when a push arrives while app is in background.
+// Pushes arrive as data-only messages, so this worker always draws the notification:
+// category icon (right), white status-bar badge (left), sound, vibration and an Open button.
 messaging.onBackgroundMessage((payload) => {
-  // FCM already displays notification payloads in the background.
-  if (payload.notification) return;
-  const title = payload?.notification?.title || payload?.data?.title || 'Bethel AMS';
-  const body = payload?.notification?.body || payload?.data?.body || '';
-
-  const notificationOptions = {
-    body,
-    tag: payload?.data?.tag || 'bethel-ams',
-    icon: `/notify/${KIND(payload?.data?.type)}.png`,
-    badge: `/notify/badge-${KIND(payload?.data?.type)}.png`,
+  const data = payload?.data || {};
+  const kind = KIND(data.type);
+  return self.registration.showNotification(data.title || 'Bethel AMS', {
+    body: data.body || '',
+    tag: data.tag || `bethel-${kind}`,
+    icon: `/notify/${kind}.png`,
+    badge: `/notify/badge-${kind}.png`,
     renotify: true,
     silent: false,
     vibrate: [180, 80, 180],
-    data: {
-      url: payload?.data?.url || '/',
-      ...payload?.data
-    }
-  };
-
-  self.registration.showNotification(title, notificationOptions);
+    timestamp: Date.now(),
+    actions: [{ action: 'open', title: 'Open' }],
+    data: { ...data, url: data.url || '/' },
+  });
 });
-

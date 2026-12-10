@@ -74,10 +74,13 @@ test('reset changes only configuration and creates an archive-period marker, wit
 test('attendance alerts ignore metadata-only changes and notify status changes', () => {
   assert.equal(activityChanges(original, { ...original, attendanceByDate: { '2026-11-15': { status: 'present', teacherName: 'New' } } }).length, 0);
   const notices = activityChanges({}, { attendance: ['2026-11-22'] }, 'Gopi');
-  assert.equal(notices[0].type, 'attendance'); assert.match(notices[0].body, /Gopi.*present/);
+  assert.equal(notices[0].type, 'attendance'); assert.match(notices[0].body, /Gopi was marked present for Sunday School on Sunday, 22 November 2026/); assert.equal(notices[0].title, 'Marked present · Gopi');
 });
 test('reward notifications handle positive awards, corrections, and zero balances', () => {
   assert.match(activityChanges({ dollarPoints: 5 }, { dollarPoints: 8 }, 'Gopi')[0].body, /received 3 dollars/);
+  const award = activityChanges({ rewards: [] }, { rewards: [{ date: '2026-11-22', dollars: 10, reason: 'Bible verse memorization' }] }, 'Gopi')[0];
+  assert.equal(award.title, '+10 dollars · Gopi'); assert.match(award.body, /received 10 dollars for Bible verse memorization\. Current total: 10\./);
+  assert.match(activityChanges({ dollarPoints: 8 }, { dollarPoints: 5 }, 'Gopi')[0].body, /3 dollars were deducted from Gopi/);
   assert.match(activityChanges({ dollarPoints: 5 }, { dollarPoints: 0 }, 'Gopi')[0].body, /Current total: 0/);
 });
 test('homework is limited to the matching class and branch', () => {

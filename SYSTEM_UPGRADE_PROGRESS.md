@@ -55,3 +55,9 @@
 - Photos: any size is accepted and compressed on the phone to a chat-sized JPEG under 700 KB (it used to reject anything over 600 KB, i.e. most phone photos). Tapping opens a full-screen viewer with download (opening the image in a new tab was blocked by browsers).
 - Voice notes: up to 2 minutes, custom player with play/pause, seek and duration; only one plays at a time.
 - Chat background now uses the local `/admin-chat-pattern.svg` instead of an external image.
+
+## Session 2026-12-11: professional notifications, chat retention
+
+- Root cause of the plain square badge and logo icon: pushes included a top-level `notification`, so the Firebase SDK displayed them itself and our icons/badges were not applied. Web pushes are now **data-only** and `firebase-messaging-sw.js` draws every notification: category icon, white status-bar badge, sound, vibration, Open button. Native app tokens still get `android`/`apns` system notifications.
+- Wording: "Present today · Gopi" / "Marked absent · Gopi" / "Attendance corrected · Gopi" with "Gopi was marked present for Sunday School on Sunday, 1 November 2026."; dollars "+10 dollars · Gopi" with reason and new total, and deductions. "Today" is judged in India time.
+- Chat retention: `api/chat-cleanup.js` runs nightly via Vercel Cron (`30 21 * * *` UTC ≈ 3:00 AM IST) and deletes chat messages older than the first day of the month two months back (India time). In April, January and older is removed. Logic in `server/chatRetention.js`, tested in `tests/chat-retention.test.mjs`. Set an optional `CRON_SECRET` env var in Vercel to require Vercel's signed cron header.

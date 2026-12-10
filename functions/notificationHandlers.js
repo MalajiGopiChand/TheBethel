@@ -73,18 +73,15 @@ export const pushOnInboxCreated = onDocumentCreated(trigger('user_notifications/
   const kind = NOTIFICATION_KINDS.has(note.type) ? note.type : 'default';
   for (let offset = 0; offset < entries.length; offset += 500) {
     const chunk = entries.slice(offset, offset + 500);
+    // Web pushes are data-only: our service worker (public/firebase-messaging-sw.js) draws them,
+    // so the category icon, status-bar badge, sound and action buttons are always ours.
+    // Native Android/iOS app tokens still get a system notification from the platform blocks.
     const result = await admin.messaging().sendEachForMulticast({
       tokens: chunk.map(([token]) => token),
-      notification: { title: note.title, body: note.body },
       data: { title: note.title, body: note.body, url: note.url, tag: event.params.id, recipientUid: event.params.uid, type: kind },
-      webpush: {
-        headers: { TTL: '86400', Urgency: 'high' },
-        // silent:false + renotify asks the OS to play its notification sound and vibrate
-        // every time; browsers do not allow a custom sound file for web push.
-        notification: { icon: `/notify/${kind}.png`, badge: `/notify/badge-${kind}.png`, tag: event.params.id, renotify: true, silent: false, vibrate: [180, 80, 180], timestamp: Date.now(), data: { url: note.url, recipientUid: event.params.uid, type: kind } },
-      },
-      android: { priority: 'high', notification: { tag: event.params.id, sound: 'default', defaultVibrateTimings: true } },
-      apns: { payload: { aps: { sound: 'default' } } },
+      webpush: { headers: { TTL: '86400', Urgency: 'high' } },
+      android: { priority: 'high', notification: { title: note.title, body: note.body, tag: event.params.id, sound: 'default', defaultVibrateTimings: true } },
+      apns: { payload: { aps: { alert: { title: note.title, body: note.body }, sound: 'default' } } },
     });
     let retry = false;
     await Promise.all(result.responses.map(async (response, index) => {

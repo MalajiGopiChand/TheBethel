@@ -36,6 +36,15 @@
   "functions": {
     "api/notification-events.js": {
       "maxDuration": 60
+    },
+    "api/chat-cleanup.js": {
+      "maxDuration": 60
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/chat-cleanup",
+      "schedule": "30 21 * * *"
+    }
+  ]
 }
