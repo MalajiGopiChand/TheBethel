@@ -35,6 +35,19 @@ root.render(
   
 );
 
+// The notification worker's scope is never visited, so browsers rarely re-check it.
+// Check on every start and whenever the app comes back to the screen, so phones
+// pick up notification styling changes immediately (no login or permission needed).
+function refreshNotificationWorker() {
+  navigator.serviceWorker?.getRegistrations?.()
+    .then(registrations => registrations
+      .filter(registration => registration.scope.includes('firebase-cloud-messaging-push-scope'))
+      .forEach(registration => registration.update().catch(() => {})))
+    .catch(() => {});
+}
+refreshNotificationWorker();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshNotificationWorker(); });
+
 function PushBootstrap() {
   const { currentUser } = useAuth();
 

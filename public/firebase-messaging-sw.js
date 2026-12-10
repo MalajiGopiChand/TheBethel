@@ -25,6 +25,7 @@ self.addEventListener('notificationclick', (event) => {
 
 
 /* global self */
+// Notification worker version 3 (category icons drawn here). Bump when changing display.
 // Firebase Messaging service worker for background push notifications.
 // This file must live in /public so it’s served from the site root.
 
@@ -57,8 +58,8 @@ messaging.onBackgroundMessage((payload) => {
   return self.registration.showNotification(data.title || 'Bethel AMS', {
     body: data.body || '',
     tag: data.tag || `bethel-${kind}`,
-    icon: `/notify/${kind}.png`,
-    badge: `/notify/badge-${kind}.png`,
+    icon: new URL(`/notify/${kind}.png`, self.location.origin).href,
+    badge: new URL(`/notify/badge-${kind}.png`, self.location.origin).href,
     renotify: true,
     silent: false,
     vibrate: [180, 80, 180],
