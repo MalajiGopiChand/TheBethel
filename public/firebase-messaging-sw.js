@@ -42,6 +42,10 @@ firebase.initializeApp({
 });
 
 const messaging = firebase.messaging();
+
+// This worker only draws notifications, so a new version can take over at once.
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 const KINDS = ['attendance', 'dollars', 'homework', 'announcement', 'chat', 'complaint', 'schedule', 'finance', 'student', 'teacher', 'report'];
 const KIND = type => (KINDS.includes(type) ? type : 'default');
 

@@ -79,7 +79,10 @@ export async function registerPushTokenForUser(currentUser, { requestPermission 
   const messaging = await messagingPromise;
   if (!messaging) throw new Error('This browser does not support Firebase push notifications.');
   // A separate scope prevents this worker from replacing the PWA cache worker.
-  const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/firebase-cloud-messaging-push-scope' });
+  const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/firebase-cloud-messaging-push-scope', updateViaCache: 'none' });
+  // This worker's scope is never navigated to, so the browser would only refresh it about once a day.
+  // Check now so new notification styling reaches phones straight away.
+  registration.update().catch(() => {});
   if (!registration.active) {
     await new Promise((resolve, reject) => {
       const worker = registration.installing || registration.waiting;

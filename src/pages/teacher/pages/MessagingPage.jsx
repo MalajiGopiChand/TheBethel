@@ -15,8 +15,9 @@ import {
 } from '@mui/icons-material';
 import {
   collection, query, orderBy, addDoc, updateDoc, doc, onSnapshot, serverTimestamp, limit,
-  setDoc, deleteField,
+  setDoc, deleteField, where,
 } from '../../../services/notifyingFirestore';
+import { chatRetentionCutoff, KEEP_MONTHS } from '../../../../server/chatRetention.js';
 import { db } from '../../../config/firebase';
 import { useAuth } from '../../../contexts/AuthContext';
 import { UserRole } from '../../../types';
@@ -317,7 +318,8 @@ const MessagingPage = () => {
 
   useEffect(() => {
     if (!currentUser?.uid || !allowed) return undefined;
-    const messagesQuery = query(collection(db, 'chats', GLOBAL_CHAT_ID, 'messages'), orderBy('timestamp', 'desc'), limit(pageSize));
+    // Hide anything past the 3-month window right away; the nightly job then deletes it.
+    const messagesQuery = query(collection(db, 'chats', GLOBAL_CHAT_ID, 'messages'), where('timestamp', '>=', chatRetentionCutoff()), orderBy('timestamp', 'desc'), limit(pageSize));
     return onSnapshot(messagesQuery, snapshot => {
       setMessages(snapshot.docs.map(item => ({ id: item.id, ...item.data() })).reverse());
       setHasMore(snapshot.size >= pageSize);
@@ -564,6 +566,11 @@ const MessagingPage = () => {
           backgroundImage: 'url("/admin-chat-pattern.svg")', backgroundRepeat: 'repeat', backgroundSize: '320px',
         }}
       >
+        <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1.5, px: 2 }}>
+          <Typography sx={{ bgcolor: '#fff8c4', color: '#54656f', fontSize: '0.72rem', px: 1.5, py: 0.5, borderRadius: 2, textAlign: 'center' }}>
+            🔒 Messages are kept for {KEEP_MONTHS} months, then removed automatically.
+          </Typography>
+        </Box>
         {hasMore && (
           <Box sx={{ textAlign: 'center', mb: 1 }}>
             <Button size="small" variant="contained" color="inherit" onClick={() => { atBottomRef.current = false; setPageSize(size => size + PAGE_SIZE); }} sx={{ bgcolor: '#fff', borderRadius: 4, boxShadow: 1, textTransform: 'none' }}>
