@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 
 const SCROLL_KEY = 'bethel-scroll-positions';
@@ -20,22 +20,38 @@ const writePosition = (key, y) => {
 
 export const isInternalUrl = url => typeof url === 'string' && url.startsWith('/') && !url.startsWith('//');
 
-/** Lets non-React code (notification handlers, the service worker) route without a full page reload. */
-export const requestAppNavigation = url => {
+/**
+ * Lets non-React code (notification handlers, the service worker) route without a full page reload.
+ * `refresh` remounts the current page so every live query re-subscribes and shows fresh data,
+ * even when the target is the page already on screen.
+ */
+export const requestAppNavigation = (url, { refresh = false } = {}) => {
   if (!isInternalUrl(url)) return;
-  window.dispatchEvent(new CustomEvent('app:navigate', { detail: { url } }));
+  window.dispatchEvent(new CustomEvent('app:navigate', { detail: { url, refresh } }));
+};
+
+/** Changes whenever a notification asks for fresh data; use as a React key on the page area. */
+export const useAppRefreshKey = () => {
+  const [key, setKey] = useState(0);
+  useEffect(() => {
+    const bump = () => setKey(value => value + 1);
+    window.addEventListener('app:refresh', bump);
+    return () => window.removeEventListener('app:refresh', bump);
+  }, []);
+  return key;
 };
 
 const NavigationBridge = () => {
   const navigate = useNavigate();
   useEffect(() => {
-    const go = url => {
+    const go = (url, refresh) => {
       if (!isInternalUrl(url)) return;
       const current = window.location.pathname + window.location.search;
       if (current !== url) navigate(url);
+      if (refresh) window.dispatchEvent(new Event('app:refresh'));
     };
-    const onWindowEvent = event => go(event.detail?.url);
-    const onWorkerMessage = event => { if (event.data?.type === 'NAVIGATE') go(event.data.url); };
+    const onWindowEvent = event => go(event.detail?.url, event.detail?.refresh);
+    const onWorkerMessage = event => { if (event.data?.type === 'NAVIGATE') go(event.data.url, event.data.refresh); };
     window.addEventListener('app:navigate', onWindowEvent);
     navigator.serviceWorker?.addEventListener('message', onWorkerMessage);
     return () => {

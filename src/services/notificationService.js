@@ -58,7 +58,7 @@ export async function showAppNotification(title, body, options = {}) {
     const registration = await navigator.serviceWorker?.getRegistration('/firebase-cloud-messaging-push-scope');
     if (registration) { await registration.showNotification(title, payload); return true; }
     const notification = new Notification(title, payload);
-    notification.onclick = () => { window.focus(); requestAppNavigation(payload.data.url); notification.close(); };
+    notification.onclick = () => { window.focus(); requestAppNavigation(payload.data.url, { refresh: true }); notification.close(); };
     return true;
   } catch { return false; }
 }

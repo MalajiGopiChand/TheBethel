@@ -13,7 +13,7 @@ self.addEventListener('notificationclick', (event) => {
         if (!('focus' in client)) continue;
         // A running app routes in place without reloading; otherwise open a new window.
         if (client.url.startsWith(self.location.origin)) {
-          client.postMessage({ type: 'NAVIGATE', url: path });
+          client.postMessage({ type: 'NAVIGATE', url: path, refresh: true });
           return client.focus();
         }
       }

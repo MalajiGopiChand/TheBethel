@@ -1,7 +1,7 @@
 import SchoolLoader from './components/SchoolLoader';
 import { LaunchReady } from './components/AppLaunch';
 import React, { useRef, lazy, Suspense } from 'react';
-import RouteExperience, { useRouteTransition } from './components/RouteExperience';
+import RouteExperience, { useRouteTransition, useAppRefreshKey } from './components/RouteExperience';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './contexts/AuthContext';
 import { UserRole } from './types';
@@ -57,6 +57,8 @@ function App() {
 
   const routeRef = useRef(null);
   useRouteTransition(routeRef);
+  // A tapped notification bumps this, remounting the page so its data reloads.
+  const refreshKey = useAppRefreshKey();
 
   if (loading) {
     return (
@@ -86,7 +88,7 @@ function App() {
 
       <RouteExperience />
       <PWAInstallPrompt />
-      <div ref={routeRef} className="route-stage">
+      <div ref={routeRef} className="route-stage" key={refreshKey}>
       <Suspense fallback={<Box sx={{ display: "grid", placeItems: "center", minHeight: "55vh" }}><SchoolLoader role={currentUser?.role} /></Box>}><LaunchReady /><Routes>
       <Route
         path="/"
