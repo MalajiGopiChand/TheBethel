@@ -38,6 +38,7 @@ import { mutateStudent } from '../../../services/studentData';
 import { useAuth } from '../../../contexts/AuthContext';
 import { changeReward, rewardBalance } from '../../../utils/rewards';
 import { handleBackNavigation } from '../../../utils/navigation';
+import { placeLabel } from '../../../utils/places';
 
 
 const DollarHistoryPage = () => {
@@ -313,7 +314,7 @@ const DollarHistoryPage = () => {
                   <MenuItem value="All">All Locations</MenuItem>
                   <MenuItem value="Kandrika">Kandrika</MenuItem>
                   <MenuItem value="Krishna Lanka">Krishna Lanka</MenuItem>
-                  <MenuItem value="Gandhiji Conly">Gandhiji Conly</MenuItem>
+                  <MenuItem value="Gandhiji Conly">Gandhiji Colony</MenuItem>
                   <MenuItem value="Other">Other</MenuItem>
                 </Select>
               </FormControl>
@@ -361,13 +362,13 @@ const DollarHistoryPage = () => {
                           icon={<DollarIcon style={{ color: 'white', width: 16 }} />} 
                           label={row.dollars} 
                           size="small" 
-                          sx={{ bgcolor: '#4CAF50', color: 'white', fontWeight: 'bold' }} 
+                          sx={{ bgcolor: '#2E7D32', color: 'white', fontWeight: 'bold' }} 
                         />
                       </Box>
                       
                       <Box display="flex" gap={1} mb={2}>
                         <Chip label={row.classType} size="small" sx={{ height: 22, fontSize: '0.7rem', bgcolor: 'grey.100' }} />
-                        <Chip label={row.location} size="small" variant="outlined" sx={{ height: 22, fontSize: '0.7rem' }} />
+                        <Chip label={placeLabel(row.location)} size="small" variant="outlined" sx={{ height: 22, fontSize: '0.7rem' }} />
                       </Box>
                       
                       <Box bgcolor="grey.50" p={1.5} borderRadius={2} mb={1.5}>
@@ -410,7 +411,7 @@ const DollarHistoryPage = () => {
                             <Typography variant="subtitle2" fontWeight="bold">{row.studentName}</Typography>
                             <Box display="flex" gap={1} mt={0.5}>
                               <Chip label={row.classType} size="small" sx={{ height: 20, fontSize: '0.65rem', bgcolor: 'grey.100' }} />
-                              <Chip label={row.location} size="small" variant="outlined" sx={{ height: 20, fontSize: '0.65rem' }} />
+                              <Chip label={placeLabel(row.location)} size="small" variant="outlined" sx={{ height: 20, fontSize: '0.65rem' }} />
                             </Box>
                           </Box>
                         </TableCell>
@@ -419,7 +420,7 @@ const DollarHistoryPage = () => {
                             icon={<DollarIcon style={{ color: 'white' }} />} 
                             label={row.dollars} 
                             size="small" 
-                            sx={{ bgcolor: '#4CAF50', color: 'white', fontWeight: 'bold', minWidth: 60 }} 
+                            sx={{ bgcolor: '#2E7D32', color: 'white', fontWeight: 'bold', minWidth: 60 }} 
                           />
                         </TableCell>
                         <TableCell sx={{ maxWidth: 200 }}>

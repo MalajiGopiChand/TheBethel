@@ -25,7 +25,7 @@ self.addEventListener('notificationclick', (event) => {
 
 
 /* global self */
-// Notification worker version 4 (category icons drawn here). Bump when changing display.
+// Notification worker version 5 (category icons drawn here). Bump when changing display.
 // Firebase Messaging service worker for background push notifications.
 // This file must live in /public so it’s served from the site root.
 
@@ -47,7 +47,7 @@ const messaging = firebase.messaging();
 // This worker only draws notifications, so a new version can take over at once.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
-const KINDS = ['attendance', 'dollars', 'homework', 'announcement', 'chat', 'complaint', 'schedule', 'finance', 'student', 'teacher', 'report'];
+const KINDS = ['attendance', 'absent', 'dollars', 'homework', 'announcement', 'chat', 'complaint', 'schedule', 'finance', 'student', 'teacher', 'report'];
 const KIND = type => (KINDS.includes(type) ? type : 'default');
 
 // Pushes arrive as data-only messages, so this worker always draws the notification:

@@ -33,7 +33,8 @@ import {
 import { format, isPast, isToday, isTomorrow } from 'date-fns';
 import { db } from '../../../config/firebase';
 import { tParent } from '../../../utils/parentI18n';
-import { startOfWeek } from 'date-fns';
+import { placeLabel } from '../../../utils/places';
+import { isHomeworkCurrent } from '../../../utils/homeworkWindow';
 
 const HomeworkTab = ({ student, parentLang = 'te' }) => {
   const [homeworks, setHomeworks] = useState([]);
@@ -46,30 +47,6 @@ const HomeworkTab = ({ student, parentLang = 'te' }) => {
     if (isToday(dateObj)) return 'Today';
     if (isTomorrow(dateObj)) return 'Tomorrow';
     return format(dateObj, 'MMM dd, yyyy');
-  };
-
-  const getWeekStartSunday = () => startOfWeek(new Date(), { weekStartsOn: 0 });
-
-  const isOldWeekHomework = (hw) => {
-    const weekStart = getWeekStartSunday();
-
-    // Prefer dueDate if present
-    if (hw?.dueDate) {
-      let dueDateObj = null;
-      if (typeof hw.dueDate.toDate === 'function') dueDateObj = hw.dueDate.toDate();
-      else if (hw.dueDate instanceof Date) dueDateObj = hw.dueDate;
-      if (dueDateObj) return dueDateObj < weekStart;
-    }
-
-    // Fallback to createdAt if dueDate missing
-    const createdAt = hw?.createdAt;
-    let createdDate = null;
-    if (createdAt && typeof createdAt.toDate === 'function') createdDate = createdAt.toDate();
-    else if (createdAt instanceof Date) createdDate = createdAt;
-    else if (typeof createdAt === 'number') createdDate = new Date(createdAt);
-    if (createdDate) return createdDate < weekStart;
-
-    return false;
   };
 
   useEffect(() => {
@@ -95,8 +72,8 @@ const HomeworkTab = ({ student, parentLang = 'te' }) => {
         };
       });
 
-      // Hide previous-week homework after Sunday (only show current week onwards)
-      homeworksData = homeworksData.filter((hw) => !isOldWeekHomework(hw));
+      // Same weekly window as the teacher and admin pages: shown until Sunday 10 AM.
+      homeworksData = homeworksData.filter((hw) => isHomeworkCurrent(hw));
 
       if (student?.studentId) {
         homeworksData = homeworksData.filter(hw => {
@@ -349,7 +326,7 @@ const HomeworkTab = ({ student, parentLang = 'te' }) => {
                             </Box>
                             <Box display="flex" alignItems="center" gap={0.5} sx={{ opacity: 0.7 }}>
                                 <PlaceIcon sx={{ fontSize: 16 }} />
-                                <Typography variant="caption" fontWeight="medium">{homework.place || 'All Branches'}</Typography>
+                                <Typography variant="caption" fontWeight="medium">{placeLabel(homework.place) || 'All Branches'}</Typography>
                             </Box>
                         </Box>
                         

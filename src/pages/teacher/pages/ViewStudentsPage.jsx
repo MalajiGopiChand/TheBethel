@@ -41,6 +41,7 @@ import {
   downloadStudentListImageAll,
   downloadStudentListImagesByPlace
 } from '../../../utils/studentListExport';
+import { placeLabel } from '../../../utils/places';
 
 const ViewStudentsPage = () => {
   const navigate = useNavigate();
@@ -193,7 +194,7 @@ const ViewStudentsPage = () => {
               <MenuItem value="All">All Places</MenuItem>
               <MenuItem value="Kandrika">Kandrika</MenuItem>
               <MenuItem value="Krishna Lanka">Krishna Lanka</MenuItem>
-              <MenuItem value="Gandhiji Conly">Gandhiji Conly</MenuItem>
+              <MenuItem value="Gandhiji Conly">Gandhiji Colony</MenuItem>
               <MenuItem value="Other">Other</MenuItem>
             </Select>
           </FormControl>
@@ -265,7 +266,7 @@ const ViewStudentsPage = () => {
                       </Grid>
                       <Grid item xs={6}>
                         <Typography variant="caption" color="text.secondary">Location</Typography>
-                        <Typography variant="body2" fontWeight={600}>{student.location || student.place || 'N/A'}</Typography>
+                        <Typography variant="body2" fontWeight={600}>{placeLabel(student.location || student.place) || 'N/A'}</Typography>
                       </Grid>
                       <Grid item xs={6}>
                         <Typography variant="caption" color="text.secondary">Attendance</Typography>

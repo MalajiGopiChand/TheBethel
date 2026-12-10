@@ -62,7 +62,7 @@ async function publish(eventId, people, message, actorUid) {
   }
 }
 // Each kind has /notify/<kind>.png (colour icon) and /notify/badge-<kind>.png (status-bar badge).
-const NOTIFICATION_KINDS = new Set(['attendance', 'dollars', 'homework', 'announcement', 'chat', 'complaint', 'schedule', 'finance', 'student', 'teacher', 'report']);
+const NOTIFICATION_KINDS = new Set(['attendance', 'absent', 'dollars', 'homework', 'announcement', 'chat', 'complaint', 'schedule', 'finance', 'student', 'teacher', 'report']);
 export const pushOnInboxCreated = onDocumentCreated(trigger('user_notifications/{uid}/items/{id}'), async event => {
   const note = event.data?.data();
   if (!note) return;

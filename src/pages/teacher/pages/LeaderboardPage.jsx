@@ -16,6 +16,7 @@ import { collection, query, onSnapshot } from '../../../services/studentData';
 import { rewardBalance } from '../../../utils/rewards';
 import { db } from '../../../config/firebase';
 import { handleBackNavigation } from '../../../utils/navigation';
+import { placeLabel } from '../../../utils/places';
 
 const LeaderboardPage = () => {
   const navigate = useNavigate();
@@ -87,7 +88,7 @@ const LeaderboardPage = () => {
     if (rank === 3) return '#CD7F32'; // Bronze
     // Different colors for other ranks
     const colors = [
-      '#4CAF50', // Green
+      '#2E7D32', // Green (dark enough for white initials)
       '#2196F3', // Blue
       '#9C27B0', // Purple
       '#FF9800', // Orange
@@ -221,13 +222,13 @@ const LeaderboardPage = () => {
           <FormControl size="small" sx={{ minWidth: 150, flexShrink: 0, bgcolor: 'white', borderRadius: 1 }}>
             <InputLabel>Class</InputLabel>
             <Select value={selectedClass} label="Class" onChange={(e) => setSelectedClass(e.target.value)}>
-              {classOptions.map(opt => <MenuItem key={opt} value={opt}>{opt}</MenuItem>)}
+              {classOptions.map(opt => <MenuItem key={opt} value={opt}>{placeLabel(opt)}</MenuItem>)}
             </Select>
           </FormControl>
           <FormControl size="small" sx={{ minWidth: 160, flexShrink: 0, bgcolor: 'white', borderRadius: 1 }}>
             <InputLabel>Area / Place</InputLabel>
             <Select value={selectedPlace} label="Area / Place" onChange={(e) => setSelectedPlace(e.target.value)}>
-              {placeOptions.map(opt => <MenuItem key={opt} value={opt}>{opt}</MenuItem>)}
+              {placeOptions.map(opt => <MenuItem key={opt} value={opt}>{placeLabel(opt)}</MenuItem>)}
             </Select>
           </FormControl>
         </Box>
@@ -283,7 +284,7 @@ const LeaderboardPage = () => {
                               {student.name}
                             </Typography>
                             <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 'medium' }}>
-                              {student.place} • {student.classType}
+                              {placeLabel(student.place)} • {student.classType}
                             </Typography>
                           </Box>
                         </Box>

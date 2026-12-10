@@ -32,6 +32,7 @@ import {
 } from '@mui/icons-material';
 import { Button } from '@mui/material';
 import { tParent } from '../../../utils/parentI18n';
+import { placeLabel } from '../../../utils/places';
 
 const ProfileTab = ({ student, parentUser, parentLang = 'te' }) => {
   const theme = useTheme();
@@ -250,7 +251,7 @@ const ProfileTab = ({ student, parentUser, parentLang = 'te' }) => {
                   <List sx={{ px: 2, py: 1 }}>
                       <InfoItem icon={<SchoolIcon />} label="Class / Grade" value={student.classType} delay={250} />
                       <Divider variant="inset" component="li" />
-                      <InfoItem icon={<LocationIcon />} label="Branch / Location" value={student.location || student.place} delay={250} />
+                      <InfoItem icon={<LocationIcon />} label="Branch / Location" value={placeLabel(student.location || student.place)} delay={250} />
                       <Divider variant="inset" component="li" />
                       <InfoItem icon={<IdIcon />} label="Roll Number / ID" value={student.studentId} delay={250} />
                   </List>

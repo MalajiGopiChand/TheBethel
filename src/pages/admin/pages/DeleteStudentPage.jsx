@@ -37,6 +37,7 @@ import {
 } from '../../../services/studentData';
 import { db } from '../../../config/firebase';
 import { handleBackNavigation } from '../../../utils/navigation';
+import { placeLabel } from '../../../utils/places';
 
 const DeleteStudentPage = () => {
   const navigate = useNavigate();
@@ -133,7 +134,7 @@ const DeleteStudentPage = () => {
               label="Class"
             >
               {classOptions.map(opt => (
-                <MenuItem key={opt} value={opt}>{opt}</MenuItem>
+                <MenuItem key={opt} value={opt}>{placeLabel(opt)}</MenuItem>
               ))}
             </Select>
           </FormControl>
@@ -158,7 +159,7 @@ const DeleteStudentPage = () => {
                 <CardContent>
                   <Typography variant="h6">{student.name}</Typography>
                   <Typography variant="body2" color="text.secondary">
-                    {student.studentId} • {student.classType} • {student.location}
+                    {student.studentId} • {student.classType} • {placeLabel(student.location)}
                   </Typography>
                 </CardContent>
                 <CardActions>

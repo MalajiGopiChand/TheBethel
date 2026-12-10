@@ -10,7 +10,7 @@ export async function requestNotificationPermission() {
   return (await Notification.requestPermission()) === 'granted';
 }
 // Passive events never prompt for permission; users enable push with a button.
-const KINDS = ['attendance', 'dollars', 'homework', 'announcement', 'chat', 'complaint', 'schedule', 'finance', 'student', 'teacher', 'report'];
+const KINDS = ['attendance', 'absent', 'dollars', 'homework', 'announcement', 'chat', 'complaint', 'schedule', 'finance', 'student', 'teacher', 'report'];
 export const notificationKind = type => (KINDS.includes(type) ? type : 'default');
 export const notificationIcon = type => `/notify/${notificationKind(type)}.png`;
 

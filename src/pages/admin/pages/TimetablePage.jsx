@@ -53,6 +53,7 @@ import { db } from '../../../config/firebase';
 import { useAuth } from '../../../contexts/AuthContext';
 import { handleBackNavigation } from '../../../utils/navigation';
 import { notifyError, notifySuccess } from '../../../services/notificationService';
+import { placeLabel } from '../../../utils/places';
 
 // Helper function to get this Sunday
 const getThisSunday = () => {
@@ -346,7 +347,7 @@ const TimetablePage = () => {
         try {
            const notifPayload = {
               title: 'New Schedule Assignment',
-              message: `You have been scheduled for ${timetableData.className} (${timetableData.serviceType}) at ${timetableData.place} on ${format(new Date(timetableData.date), 'MMMM do, yyyy')}. Task: ${timetableData.assignedWork || 'None assigned'}`,
+              message: `You have been scheduled for ${timetableData.className} (${timetableData.serviceType}) at ${placeLabel(timetableData.place)} on ${format(new Date(timetableData.date), 'MMMM do, yyyy')}. Task: ${timetableData.assignedWork || 'None assigned'}`,
               audience: timetableData.assignedPersonName,
               isImportant: false,
               type: 'SCHEDULE',
@@ -562,7 +563,7 @@ const TimetablePage = () => {
               >
                 <MenuItem value="Kandrika">Kandrika</MenuItem>
                 <MenuItem value="Krishna Lanka">Krishna Lanka</MenuItem>
-                <MenuItem value="Gandhiji Conly">Gandhiji Conly</MenuItem>
+                <MenuItem value="Gandhiji Conly">Gandhiji Colony</MenuItem>
                 <MenuItem value="Other">Other</MenuItem>
               </Select>
             </FormControl>

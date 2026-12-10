@@ -37,6 +37,7 @@ import {
   eachDayOfInterval, isSameMonth, addMonths, subMonths,
   isToday, isThisWeek, isThisMonth
 } from 'date-fns';
+import { placeLabel } from '../../../utils/places';
 
 const StudentDetailsPage = () => {
   const navigate = useNavigate();
@@ -392,7 +393,7 @@ const StudentDetailsPage = () => {
       </header>
       <section className="sd-identity sd-blue">
         <span>{student.name?.trim().charAt(0)}</span><div><h2>{student.name}</h2>
-        <p>{[student.classType, student.location || student.place, student.studentId].filter(Boolean).join(' · ')}</p></div><SchoolIcon />
+        <p>{[student.classType, placeLabel(student.location || student.place), student.studentId].filter(Boolean).join(' · ')}</p></div><SchoolIcon />
       </section>
       <section className="sd-card"><div className="sd-title"><PersonIcon /><h2>Personal Information</h2>
         {isAdmin && <IconButton aria-label="Edit student details" onClick={handleEditClick}><EditIcon /></IconButton>}</div>
@@ -477,7 +478,7 @@ const StudentDetailsPage = () => {
                 onChange={(e) => setEditData({...editData, classType: e.target.value})}
               >
                 {['Beginner', 'Primary', 'Secondary'].map(opt => (
-                  <MenuItem key={opt} value={opt}>{opt}</MenuItem>
+                  <MenuItem key={opt} value={opt}>{placeLabel(opt)}</MenuItem>
                 ))}
               </TextField>
             </Grid>
@@ -490,7 +491,7 @@ const StudentDetailsPage = () => {
                 onChange={(e) => setEditData({...editData, location: e.target.value})}
               >
                 {['Kandrika', 'Krishna Lanka', 'Gandhiji Conly', 'Other'].map(opt => (
-                  <MenuItem key={opt} value={opt}>{opt}</MenuItem>
+                  <MenuItem key={opt} value={opt}>{placeLabel(opt)}</MenuItem>
                 ))}
               </TextField>
             </Grid>

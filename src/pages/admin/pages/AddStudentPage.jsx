@@ -25,6 +25,7 @@ import {
 } from '../../../services/studentData';
 import { db } from '../../../config/firebase';
 import { handleBackNavigation } from '../../../utils/navigation';
+import { placeLabel } from '../../../utils/places';
 
 const AddStudentPage = () => {
   const navigate = useNavigate();
@@ -190,7 +191,7 @@ const AddStudentPage = () => {
                 required
               >
                 {classOptions.map(opt => (
-                  <MenuItem key={opt} value={opt}>{opt}</MenuItem>
+                  <MenuItem key={opt} value={opt}>{placeLabel(opt)}</MenuItem>
                 ))}
               </Select>
             </FormControl>
@@ -208,7 +209,7 @@ const AddStudentPage = () => {
                 required
               >
                 {placeOptions.map(opt => (
-                  <MenuItem key={opt} value={opt}>{opt}</MenuItem>
+                  <MenuItem key={opt} value={opt}>{placeLabel(opt)}</MenuItem>
                 ))}
               </Select>
             </FormControl>

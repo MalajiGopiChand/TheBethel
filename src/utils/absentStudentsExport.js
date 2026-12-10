@@ -9,6 +9,8 @@ import {
   downloadA4Images
 } from './a4ImageExport';
 
+import { placeLabel } from './places';
+
 const KNOWN_PLACES = ['Kandrika', 'Krishna Lanka', 'Gandhiji Conly'];
 const PLACE_SECTION_ORDER = [...KNOWN_PLACES, 'Other', 'Unknown'];
 
@@ -92,7 +94,7 @@ export function buildAbsentStudentsReport({ students, selectedDate, selectedClas
       .get(place)
       .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
     return {
-      place,
+      place: placeLabel(place),
       students: placeStudents,
       rows: placeStudents.map((s, i) => studentToRow(s, i, dateLabel))
     };

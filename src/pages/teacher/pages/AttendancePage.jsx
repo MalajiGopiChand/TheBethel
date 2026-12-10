@@ -55,6 +55,7 @@ import { db } from '../../../config/firebase';
 import { useAuth } from '../../../contexts/AuthContext';
 import { handleBackNavigation } from '../../../utils/navigation';
 import { notifySuccess, notifyError, requestNotificationPermission } from '../../../services/notificationService';
+import { placeLabel } from '../../../utils/places';
 
 const AttendancePage = () => {
   const { currentUser, logout } = useAuth();
@@ -291,13 +292,13 @@ const AttendancePage = () => {
             <FormControl size="small" sx={{ minWidth: 130, flexShrink: 0, bgcolor: 'white', borderRadius: 1 }}>
               <InputLabel>Class</InputLabel>
               <Select value={selectedClass} label="Class" onChange={(e) => setSelectedClass(e.target.value)}>
-                {classOptions.map(opt => <MenuItem key={opt} value={opt}>{opt}</MenuItem>)}
+                {classOptions.map(opt => <MenuItem key={opt} value={opt}>{placeLabel(opt)}</MenuItem>)}
               </Select>
             </FormControl>
             <FormControl size="small" sx={{ minWidth: 150, flexShrink: 0, bgcolor: 'white', borderRadius: 1 }}>
               <InputLabel>Location</InputLabel>
               <Select value={selectedPlace} label="Location" onChange={(e) => setSelectedPlace(e.target.value)}>
-                {placeOptions.map(opt => <MenuItem key={opt} value={opt}>{opt}</MenuItem>)}
+                {placeOptions.map(opt => <MenuItem key={opt} value={opt}>{placeLabel(opt)}</MenuItem>)}
               </Select>
             </FormControl>
             <TextField
@@ -367,7 +368,7 @@ const AttendancePage = () => {
                             {student.name}
                           </Typography>
                         }
-                        secondary={`${student.studentId} • ${student.location || student.place || 'No Location'}`}
+                        secondary={`${student.studentId} • ${placeLabel(student.location || student.place) || 'No Location'}`}
                       />
                       
                       <Box className="attendance-row-actions">

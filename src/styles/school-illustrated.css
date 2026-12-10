@@ -290,3 +290,9 @@
   .teacher-activity-header > .MuiBox-root { flex-basis: calc(100% - 82px); }
   .teacher-activity-header > .MuiButton-root { margin-left: 82px; padding-top: 0; }
 }
+
+/* Dark mode: the winner's card keeps its gold background, so its text must stay dark. */
+.school-illustrated.admin-dark .admin-podium-item[data-rank='1'] .MuiTypography-root { color: #3b2600; }
+/* Dark mode: secondary text and field labels were too dim to read. */
+.school-illustrated.admin-dark .MuiInputLabel-root { color: #c3bad6; }
+.school-illustrated.admin-dark .admin-attendance-line { color: #c3bad6; }

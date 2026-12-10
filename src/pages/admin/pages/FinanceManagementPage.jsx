@@ -53,6 +53,7 @@ import { db } from '../../../config/firebase';
 import { useAuth } from '../../../contexts/AuthContext';
 import { handleBackNavigation } from '../../../utils/navigation';
 import { notifyError, notifySuccess } from '../../../services/notificationService';
+import { placeLabel } from '../../../utils/places';
 
 const FinanceManagementPage = () => {
   const navigate = useNavigate();
@@ -222,10 +223,10 @@ const FinanceManagementPage = () => {
             value={selectedPlace}
             onChange={(e) => setSelectedPlace(e.target.value)}
             label="Location"
-            sx={{ bgcolor: 'white', borderRadius: 2 }}
+            sx={{ bgcolor: 'background.paper', borderRadius: 2 }}
           >
             {places.map(place => (
-              <MenuItem key={place} value={place}>{place}</MenuItem>
+              <MenuItem key={place} value={place}>{placeLabel(place)}</MenuItem>
             ))}
           </Select>
         </FormControl>
@@ -314,7 +315,7 @@ const FinanceManagementPage = () => {
                 value={offeringForm.amount}
                 onChange={(e) => setOfferingForm({ ...offeringForm, amount: e.target.value })}
                 required
-                sx={{ mb: 2, bgcolor: 'white' }}
+                sx={{ mb: 2, bgcolor: 'background.paper' }}
               />
               <TextField
                 fullWidth
@@ -324,7 +325,7 @@ const FinanceManagementPage = () => {
                 required
                 multiline
                 rows={3}
-                sx={{ mb: 3, bgcolor: 'white' }}
+                sx={{ mb: 3, bgcolor: 'background.paper' }}
               />
               <Button type="submit" variant="contained" fullWidth size="large" disabled={loading} sx={{ py: 1.5, borderRadius: 2, bgcolor: '#2e7d32', '&:hover': { bgcolor: '#1b5e20' } }}>
                 {loading ? 'Recording...' : 'Record Offering'}
@@ -344,7 +345,7 @@ const FinanceManagementPage = () => {
                 value={expenseForm.amount}
                 onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })}
                 required
-                sx={{ mb: 2, bgcolor: 'white' }}
+                sx={{ mb: 2, bgcolor: 'background.paper' }}
               />
               <TextField
                 fullWidth
@@ -354,7 +355,7 @@ const FinanceManagementPage = () => {
                 required
                 multiline
                 rows={3}
-                sx={{ mb: 3, bgcolor: 'white' }}
+                sx={{ mb: 3, bgcolor: 'background.paper' }}
               />
               <Button type="submit" variant="contained" color="error" fullWidth size="large" disabled={loading} sx={{ py: 1.5, borderRadius: 2 }}>
                 {loading ? 'Recording...' : 'Record Expense'}

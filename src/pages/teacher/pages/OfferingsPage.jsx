@@ -48,6 +48,7 @@ import { db } from '../../../config/firebase';
 import { useAuth } from '../../../contexts/AuthContext';
 import { handleBackNavigation } from '../../../utils/navigation';
 import { notifyError, notifySuccess } from '../../../services/notificationService';
+import { placeLabel } from '../../../utils/places';
 
 const OfferingsPage = () => {
   const navigate = useNavigate();
@@ -215,7 +216,7 @@ const OfferingsPage = () => {
             label="Place"
           >
             {places.map(place => (
-              <MenuItem key={place} value={place}>{place}</MenuItem>
+              <MenuItem key={place} value={place}>{placeLabel(place)}</MenuItem>
             ))}
           </Select>
         </FormControl>

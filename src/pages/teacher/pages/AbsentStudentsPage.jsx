@@ -48,6 +48,7 @@ import {
   downloadAbsentStudentsImageAll,
   downloadAbsentStudentsImagesByPlace
 } from '../../../utils/absentStudentsExport';
+import { placeLabel } from '../../../utils/places';
 
 const AbsentStudentsPage = () => {
   const navigate = useNavigate();
@@ -220,7 +221,7 @@ const AbsentStudentsPage = () => {
                 startAdornment: <InputAdornment position="start"><ClassIcon fontSize="small" color="action" /></InputAdornment>
               }}
             >
-              {classOptions.map(opt => <MenuItem key={opt} value={opt}>{opt}</MenuItem>)}
+              {classOptions.map(opt => <MenuItem key={opt} value={opt}>{placeLabel(opt)}</MenuItem>)}
             </TextField>
 
             <TextField
@@ -233,7 +234,7 @@ const AbsentStudentsPage = () => {
                 startAdornment: <InputAdornment position="start"><PlaceIcon fontSize="small" color="action" /></InputAdornment>
               }}
             >
-              {placeOptions.map(opt => <MenuItem key={opt} value={opt}>{opt}</MenuItem>)}
+              {placeOptions.map(opt => <MenuItem key={opt} value={opt}>{placeLabel(opt)}</MenuItem>)}
             </TextField>
 
             <Button
@@ -333,7 +334,7 @@ const AbsentStudentsPage = () => {
                                 />
                                 <Chip 
                                     icon={<PlaceIcon style={{ fontSize: 12 }} />}
-                                    label={student.location || student.place || 'Unknown'} 
+                                    label={placeLabel(student.location || student.place) || 'Unknown'} 
                                     size="small" 
                                     sx={{ height: 20, fontSize: '0.65rem', bgcolor: 'grey.100' }} 
                                 />

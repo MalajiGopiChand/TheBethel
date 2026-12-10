@@ -1,5 +1,5 @@
 import SchoolLoader from '../../../components/SchoolLoader';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -52,6 +52,9 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { format, isPast, isToday } from 'date-fns';
 import { handleBackNavigation } from '../../../utils/navigation';
 import { notifySuccess, notifyError, requestNotificationPermission } from '../../../services/notificationService';
+import { placeLabel } from '../../../utils/places';
+import { isHomeworkCurrent, homeworkAssignedAt, homeworkExpiresAt } from '../../../utils/homeworkWindow';
+import HistoryIcon from '@mui/icons-material/HistoryRounded';
 
 const HomeworkPage = () => {
   const { currentUser } = useAuth();
@@ -61,6 +64,10 @@ const HomeworkPage = () => {
     handleBackNavigation(navigate, currentUser);
   };
   const [homeworks, setHomeworks] = useState([]);
+  // Re-check every minute so homework moves to History right at Sunday 10 AM.
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer); }, []);
+  const currentHomeworks = useMemo(() => homeworks.filter(homework => isHomeworkCurrent(homework, now)), [homeworks, now]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -188,13 +195,25 @@ const HomeworkPage = () => {
         }}
       >
         <Container maxWidth="lg" disableGutters>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 1.5, columnGap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0, flex: '1 1 200px' }}>
                 <IconButton onClick={handleBack} sx={{ mr: 1 }}>
                     <BackIcon />
                 </IconButton>
-                <Typography variant="h6" fontWeight="bold">Homework</Typography>
+                <Box>
+                  <Typography variant="h6" fontWeight="bold" sx={{ lineHeight: 1.2 }}>Homework</Typography>
+                  <Typography variant="caption" color="text.secondary">This week · moves to History Sunday 10 AM</Typography>
+                </Box>
             </Box>
+            <Box sx={{ display: 'flex', gap: 1, ml: 'auto' }}>
+            <Button
+                variant="outlined"
+                startIcon={<HistoryIcon />}
+                onClick={() => navigate('/teacher/homework-history')}
+                sx={{ borderRadius: 2 }}
+            >
+                History
+            </Button>
             <Button
                 variant="contained"
                 startIcon={<AddIcon />}
@@ -203,6 +222,7 @@ const HomeworkPage = () => {
             >
                 Assign New
             </Button>
+            </Box>
           </Box>
         </Container>
       </Paper>
@@ -212,15 +232,16 @@ const HomeworkPage = () => {
         {loadError && <Alert severity="error">{loadError}</Alert>}
         {loading ? (
           <Box display="flex" justifyContent="center" py={8}><SchoolLoader /></Box>
-        ) : homeworks.length === 0 ? (
-          <Box display="flex" flexDirection="column" alignItems="center" py={8} sx={{ opacity: 0.6 }}>
-            <AssignIcon sx={{ fontSize: 60, mb: 2, color: 'text.disabled' }} />
-            <Typography variant="h6" color="text.secondary">No assignments yet</Typography>
-            <Typography variant="body2" color="text.secondary">Create your first homework assignment above.</Typography>
+        ) : currentHomeworks.length === 0 ? (
+          <Box display="flex" flexDirection="column" alignItems="center" py={8} textAlign="center">
+            <AssignIcon sx={{ fontSize: 60, mb: 2, color: 'text.secondary' }} />
+            <Typography variant="h6" color="text.primary">No homework this week</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>Assign new homework above. Earlier homework is saved in History.</Typography>
+            {homeworks.length > 0 && <Button variant="text" startIcon={<HistoryIcon />} onClick={() => navigate('/teacher/homework-history')}>Open Homework History</Button>}
           </Box>
         ) : (
           <Grid container spacing={3}>
-            {homeworks.map((homework, index) => {
+            {currentHomeworks.map((homework, index) => {
               // Date logic for styling
               let dueDateObj = null;
               if (homework.dueDate) {
@@ -281,7 +302,7 @@ const HomeworkPage = () => {
                                 <Chip icon={<ClassIcon style={{fontSize: 14}}/>} label={homework.classType} size="small" variant="outlined" />
                             )}
                             {homework.place && (
-                                <Chip icon={<PlaceIcon style={{fontSize: 14}}/>} label={homework.place} size="small" variant="outlined" />
+                                <Chip icon={<PlaceIcon style={{fontSize: 14}}/>} label={placeLabel(homework.place)} size="small" variant="outlined" />
                             )}
                         </Box>
 
@@ -302,7 +323,10 @@ const HomeworkPage = () => {
                                     </Typography>
                                 </Box>
                             ) : (
-                                <Typography variant="caption" color="text.disabled">No Due Date</Typography>
+                                <Typography variant="caption" color="text.secondary">No due date</Typography>
+                            )}
+                            {homeworkAssignedAt(homework) && (
+                                <Chip size="small" variant="outlined" color="primary" label={`Until ${format(homeworkExpiresAt(homeworkAssignedAt(homework)), 'EEE d MMM')}, 10 AM`} sx={{ fontSize: '0.7rem' }} />
                             )}
                         </Box>
 
@@ -364,7 +388,7 @@ const HomeworkPage = () => {
                         <MenuItem value="">All Locations</MenuItem>
                         <MenuItem value="Kandrika">Kandrika</MenuItem>
                         <MenuItem value="Krishna Lanka">Krishna Lanka</MenuItem>
-                        <MenuItem value="Gandhiji Conly">Gandhiji Conly</MenuItem>
+                        <MenuItem value="Gandhiji Conly">Gandhiji Colony</MenuItem>
                         <MenuItem value="Other">Other</MenuItem>
                     </TextField>
                 </Grid>

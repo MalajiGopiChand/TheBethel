@@ -38,6 +38,7 @@ import PodiumSection from '../../../components/PodiumSection';
 import ActionGrid from '../../../components/ActionGrid';
 import AnnouncementsSection from '../../../components/AnnouncementsSection';
 import InstallBanner from '../../../components/InstallBanner';
+import { placeLabel } from '../../../utils/places';
 
 const HomeTab = () => {
   const navigate = useNavigate();
@@ -379,7 +380,7 @@ const HomeTab = () => {
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <Box>
                         <Typography variant="subtitle2" fontWeight="bold" color="success.main" sx={{ mb: 0.5 }}>
-                          {schedule.place} • {schedule.className}
+                          {placeLabel(schedule.place)} • {schedule.className}
                         </Typography>
                         <Typography variant="body2" color="text.secondary" fontWeight="500">
                           {schedule.serviceType}

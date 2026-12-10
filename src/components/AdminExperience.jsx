@@ -36,7 +36,7 @@ export default function AdminExperience({ children }) {
       text: { primary: '#17152d', secondary: '#5d5b74' },
       background: { default: '#f5f2ff', paper: '#fdfcff' },
       success: { main: '#168866' },
-      error: { main: '#d64356' },
+      error: { main: '#c4314b' },
     },
     typography: { fontFamily: '"Nunito Sans", "Segoe UI", sans-serif', h4: { fontWeight: 900 }, h5: { fontWeight: 900 }, h6: { fontWeight: 800 }, button: { fontWeight: 800 }, caption: { fontSize: '0.8125rem' } },
     components: {

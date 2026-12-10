@@ -2,7 +2,6 @@ import React, { createContext, useContext, useState, useEffect, useMemo } from '
 import { useLocation } from 'react-router-dom';
 import { ThemeProvider as MuiThemeProvider } from '@mui/material/styles';
 import { lightTheme, darkTheme } from '../utils/theme';
-import { useAuth } from './AuthContext';
 
 const ThemeContext = createContext();
 
@@ -20,8 +19,10 @@ export const ThemeContextProvider = ({ children }) => {
   });
 
   const location = useLocation();
-  const { currentUser } = useAuth();
-  const forceLightMode = currentUser?.role !== 'ADMIN' && (location.pathname.startsWith('/teacher') || location.pathname.startsWith('/parent'));
+  // Teacher and parent screens (also used by admins: homework, attendance, dollars,
+  // leaderboard, student details) are designed for light mode only. In dark mode their
+  // light cards got white text and became unreadable, so they always render light.
+  const forceLightMode = location.pathname.startsWith('/teacher') || location.pathname.startsWith('/parent');
   
   const effectiveDarkMode = forceLightMode ? false : isDarkMode;
 

@@ -34,7 +34,8 @@ export function activityChanges(before = {}, after = {}, name = 'Your child') {
     const body = status
       ? `${name} was marked ${status} for Sunday School on ${prettyDate(date)}.${more}`
       : `${name}'s attendance for ${prettyDate(date)} was cleared.${more}`;
-    changes.push({ type: 'attendance', title, body });
+    // Absences get their own red icon so parents can tell them apart at a glance.
+    changes.push({ type: status === 'absent' ? 'absent' : 'attendance', title, body });
   }
   const previous = dollarTotal(before), total = dollarTotal(after);
   if (previous !== total || JSON.stringify(before.rewards || []) !== JSON.stringify(after.rewards || [])) {
@@ -77,7 +78,8 @@ export function notificationLink(message = {}, role) {
   const parent = role === 'PARENT';
   const admin = role === 'ADMIN';
   switch (message.type) {
-    case 'attendance': return parent ? '/parent/child?section=attendance' : studentSection(message.studentId, 'attendance');
+    case 'attendance':
+    case 'absent': return parent ? '/parent/child?section=attendance' : studentSection(message.studentId, 'attendance');
     case 'dollars': return parent ? '/parent/child?section=dollars' : studentSection(message.studentId, 'dollars');
     case 'homework': return parent ? '/parent/dashboard?tab=homework' : '/teacher/homework';
     case 'announcement': return parent ? '/parent/notifications' : admin ? '/admin/notifications' : '/teacher/dashboard';

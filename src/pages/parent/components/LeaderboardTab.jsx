@@ -20,6 +20,7 @@ import {
 } from '../../../services/studentData';
 import { db } from '../../../config/firebase';
 import { tParent } from '../../../utils/parentI18n';
+import { placeLabel } from '../../../utils/places';
 
 const LeaderboardTab = ({ student, parentLang = 'te' }) => {
   const [students, setStudents] = useState([]);
@@ -95,7 +96,7 @@ const LeaderboardTab = ({ student, parentLang = 'te' }) => {
     if (rank === 3) return '#CD7F32'; // Bronze
     // Different colors for other ranks
     const colors = [
-      '#4CAF50', // Green
+      '#2E7D32', // Green (dark enough for white initials)
       '#2196F3', // Blue
       '#9C27B0', // Purple
       '#FF9800', // Orange
@@ -157,7 +158,7 @@ const LeaderboardTab = ({ student, parentLang = 'te' }) => {
                   <Box sx={{ flexGrow: 1 }}>
                     <Typography variant="h6" fontWeight="800">{childData.name}</Typography>
                     <Typography variant="body2" color="text.secondary" fontWeight="500">
-                      {childData.classType} • {childData.location || childData.place}
+                      {childData.classType} • {placeLabel(childData.location || childData.place)}
                     </Typography>
                   </Box>
                   <Chip
@@ -203,7 +204,7 @@ const LeaderboardTab = ({ student, parentLang = 'te' }) => {
                     <Box sx={{ flexGrow: 1 }}>
                       <Typography variant="h6">{otherStudent.name}</Typography>
                       <Typography variant="body2" color="text.secondary">
-                        {otherStudent.classType} • {otherStudent.location || otherStudent.place}
+                        {otherStudent.classType} • {placeLabel(otherStudent.location || otherStudent.place)}
                       </Typography>
                     </Box>
                     <Chip

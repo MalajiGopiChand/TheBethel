@@ -23,3 +23,10 @@ test('unknown kinds fall back to the role dashboard', () => {
   assert.equal(notificationLink({ type: 'mystery' }, 'PARENT'), '/parent/dashboard');
   assert.equal(notificationLink({}, 'TEACHER'), '/teacher/dashboard');
 });
+
+test('absences use their own kind and still open attendance', async () => {
+  const { activityChanges } = await import('../functions/notificationEvents.js');
+  const [notice] = activityChanges({}, { absentDates: ['2026-11-22'] }, 'Gopi');
+  assert.equal(notice.type, 'absent');
+  assert.equal(notificationLink({ type: 'absent' }, 'PARENT'), '/parent/child?section=attendance');
+});

@@ -57,6 +57,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { UserRole } from '../../../types';
 import { handleBackNavigation } from '../../../utils/navigation';
 import { notifySuccess, notifyError, requestNotificationPermission } from '../../../services/notificationService';
+import { placeLabel } from '../../../utils/places';
 
 const DollarsGivingPage = () => {
   const { currentUser, logout } = useAuth();
@@ -225,13 +226,13 @@ const DollarsGivingPage = () => {
             <FormControl size="small" sx={{ minWidth: 130, flexShrink: 0, bgcolor: 'white', borderRadius: 1 }}>
               <InputLabel>Class</InputLabel>
               <Select value={selectedClass} label="Class" onChange={(e) => setSelectedClass(e.target.value)}>
-                {classOptions.map(opt => <MenuItem key={opt} value={opt}>{opt}</MenuItem>)}
+                {classOptions.map(opt => <MenuItem key={opt} value={opt}>{placeLabel(opt)}</MenuItem>)}
               </Select>
             </FormControl>
             <FormControl size="small" sx={{ minWidth: 150, flexShrink: 0, bgcolor: 'white', borderRadius: 1 }}>
               <InputLabel>Location</InputLabel>
               <Select value={selectedPlace} label="Location" onChange={(e) => setSelectedPlace(e.target.value)}>
-                {placeOptions.map(opt => <MenuItem key={opt} value={opt}>{opt}</MenuItem>)}
+                {placeOptions.map(opt => <MenuItem key={opt} value={opt}>{placeLabel(opt)}</MenuItem>)}
               </Select>
             </FormControl>
             <TextField
@@ -301,7 +302,7 @@ const DollarsGivingPage = () => {
                               {student.name}
                             </Typography>
                           }
-                          secondary={`${student.studentId || 'No ID'} • ${student.location || student.place || student.classType || ''}`}
+                          secondary={`${student.studentId || 'No ID'} • ${placeLabel(student.location || student.place) || student.classType || ''}`}
                           secondaryTypographyProps={{ sx: { fontSize: '.8125rem' } }}
                         />
                       </Box>

@@ -51,6 +51,7 @@ import { format } from 'date-fns';
 import { db } from '../../../config/firebase';
 import { handleBackNavigation } from '../../../utils/navigation';
 import SchoolArtwork from '../../../components/SchoolArtwork';
+import { placeLabel } from '../../../utils/places';
 
 const AttendanceSummaryPage = () => {
   const navigate = useNavigate();
@@ -221,13 +222,13 @@ const AttendanceSummaryPage = () => {
           <FormControl size="small" sx={{ minWidth: 130, flexShrink: 0, bgcolor: 'white', borderRadius: 1 }}>
             <InputLabel>Class</InputLabel>
             <Select value={selectedClass} label="Class" onChange={(e) => setSelectedClass(e.target.value)}>
-              {classOptions.map(opt => <MenuItem key={opt} value={opt}>{opt}</MenuItem>)}
+              {classOptions.map(opt => <MenuItem key={opt} value={opt}>{placeLabel(opt)}</MenuItem>)}
             </Select>
           </FormControl>
           <FormControl size="small" sx={{ minWidth: 150, flexShrink: 0, bgcolor: 'white', borderRadius: 1 }}>
             <InputLabel>Location</InputLabel>
             <Select value={selectedPlace} label="Location" onChange={(e) => setSelectedPlace(e.target.value)}>
-              {placeOptions.map(opt => <MenuItem key={opt} value={opt}>{opt}</MenuItem>)}
+              {placeOptions.map(opt => <MenuItem key={opt} value={opt}>{placeLabel(opt)}</MenuItem>)}
             </Select>
           </FormControl>
         </Box>

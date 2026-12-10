@@ -7,6 +7,8 @@ import {
   downloadA4Images
 } from './a4ImageExport';
 
+import { placeLabel } from './places';
+
 const KNOWN_PLACES = ['Kandrika', 'Krishna Lanka', 'Gandhiji Conly'];
 const PLACE_SECTION_ORDER = [...KNOWN_PLACES, 'Other', 'Unknown'];
 
@@ -55,7 +57,7 @@ export function buildStudentListReport({ students, selectedClass = 'All', select
   const placeSections = PLACE_SECTION_ORDER.filter((place) => byPlace.has(place)).map((place) => {
     const placeStudents = byPlace.get(place).sort(sortByRoll);
     return {
-      place,
+      place: placeLabel(place),
       students: placeStudents,
       rows: placeStudents.map((s, i) => studentToRow(s, i))
     };

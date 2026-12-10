@@ -23,6 +23,7 @@ import { collection, getDocs, orderBy, query } from '../../../services/studentDa
 import { format } from 'date-fns';
 import { db } from '../../../config/firebase';
 import { handleBackNavigation } from '../../../utils/navigation';
+import { placeLabel } from '../../../utils/places';
 
 const PLACE_OPTIONS = ['All', 'Kandrika', 'Krishna Lanka', 'Gandhiji Conly', 'Other'];
 
@@ -144,7 +145,7 @@ const AdminDownloadStudentsPage = () => {
               <InputLabel>Place</InputLabel>
               <Select value={selectedPlace} label="Place" onChange={(e) => setSelectedPlace(e.target.value)}>
                 {PLACE_OPTIONS.map((p) => (
-                  <MenuItem key={p} value={p}>{p}</MenuItem>
+                  <MenuItem key={p} value={p}>{placeLabel(p)}</MenuItem>
                 ))}
               </Select>
             </FormControl>

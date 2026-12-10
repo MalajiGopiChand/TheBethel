@@ -15,6 +15,7 @@ const TeacherDashboard = lazy(() => import('./pages/teacher/TeacherDashboard'));
 import ParentDashboard, { ParentHome } from './pages/parent/ParentDashboard';
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
 const HomeworkPage = lazy(() => import('./pages/teacher/pages/HomeworkPage'));
+const HomeworkHistoryPage = lazy(() => import('./pages/teacher/pages/HomeworkHistoryPage'));
 const MessagingPage = lazy(() => import('./pages/teacher/pages/MessagingPage'));
 const AttendancePage = lazy(() => import('./pages/teacher/pages/AttendancePage'));
 const AttendanceSummaryPage = lazy(() => import('./pages/teacher/pages/AttendanceSummaryPage'));
@@ -196,6 +197,16 @@ function App() {
         element={
           currentUser && (currentUser.role === UserRole.TEACHER || currentUser.role === UserRole.ADMIN) ? (
             <HomeworkPage />
+          ) : (
+            <Navigate to="/" replace />
+          )
+        }
+      />
+      <Route
+        path="/teacher/homework-history"
+        element={
+          currentUser && (currentUser.role === UserRole.TEACHER || currentUser.role === UserRole.ADMIN) ? (
+            <HomeworkHistoryPage />
           ) : (
             <Navigate to="/" replace />
           )
