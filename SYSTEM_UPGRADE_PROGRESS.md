@@ -46,3 +46,12 @@
 - Sound: pushes ask the OS for its notification sound and vibration (`silent: false`, `renotify`, vibrate pattern; `sound: default` for Android/iOS native tokens). Browsers do not allow a custom sound file for web push. When the app is open, a short two-note chime plays (Web Audio, unlocked on first tap).
 - The staff notification drawer shows the category icon beside each entry.
 - Swipe right from the left edge (28 px) to go back, with an arrow bubble that turns solid when the swipe will commit (90 px). Only active when there is in-app history. Disabled in iPhone Safari outside the installed app, where iOS already provides the gesture. Add `no-swipe-back` to any element that needs its own left-edge drag.
+
+## Session 2026-12-11: Teachers Live Chat
+
+- "Pillars of Sunday School" renamed to **Teachers Live Chat** (header and home tiles).
+- WhatsApp-style chat: name colours, grouped bubbles, day separators, typing indicator in the header, jump-to-latest button with unread count, "Load earlier messages".
+- Tap and hold (or right-click / hover chevron on desktop) for Reply, Copy, Edit (own text) and **Delete for everyone**. Teachers delete their own messages; admins can delete any. Delete is an update that keeps a "This message was deleted" placeholder and erases the text, photo and voice data, so no Firestore rule change was needed (rules already allow senders to update their messages). Edits and deletes do not send notifications.
+- Photos: any size is accepted and compressed on the phone to a chat-sized JPEG under 700 KB (it used to reject anything over 600 KB, i.e. most phone photos). Tapping opens a full-screen viewer with download (opening the image in a new tab was blocked by browsers).
+- Voice notes: up to 2 minutes, custom player with play/pause, seek and duration; only one plays at a time.
+- Chat background now uses the local `/admin-chat-pattern.svg` instead of an external image.

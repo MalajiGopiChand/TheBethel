@@ -32,7 +32,7 @@ export default function AdminHomeTab() {
     ['Broadcast', 'Send announcements', <CampaignRounded />, '#A18CD1', '#e9dcff', '/admin/notifications'],
     ['Complaints', 'Parent issues', <FeedbackRounded />, '#7F7FD5', '#dce6ff', '/admin/complaints'],
     ['Verify Teachers', 'Manage approvals', <VerifiedUserRounded />, '#419be9', '#d4f0ff', '/admin/verify-teachers'],
-    ['Live Chat', 'Staff conversation', <WhatsApp />, '#4bae73', '#dff4e8', '/teacher/messaging'],
+    ['Teachers Live Chat', 'Text, photos & voice notes', <WhatsApp />, '#4bae73', '#dff4e8', '/teacher/messaging'],
     ['Timetable', 'Sunday schedules', <CalendarTodayRounded />, '#d0785c', '#ffecd5', '/admin/timetable'],
     ['Give Dollars', 'Student rewards', <AttachMoneyRounded />, '#dc726e', '#ffdddd', '/teacher/dollars-giving'],
   ].map(([title, subtitle, icon, colorStart, colorEnd, path]) => ({ title, subtitle, icon, colorStart, colorEnd, onClick: () => navigate(path) }));

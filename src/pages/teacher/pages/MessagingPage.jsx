@@ -1,48 +1,22 @@
 import SchoolLoader from '../../../components/SchoolLoader';
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Box,
-  Typography,
-  TextField,
-  IconButton,
-  Paper,
-  Avatar,
-  Menu,
-  MenuItem,
-  AppBar,
-  Toolbar,
-  Fade,
-  Popover,
-  Alert,
-  Button
+  Box, Typography, TextField, IconButton, Avatar, Menu, MenuItem, ListItemIcon,
+  AppBar, Toolbar, Popover, Alert, Button, Dialog, DialogTitle, DialogContent,
+  DialogActions, Fab, Badge, Snackbar,
 } from '@mui/material';
 import {
-  ArrowBack as BackIcon,
-  Send as SendIcon,
-  Edit as EditIcon,
-  Delete as DeleteIcon,
-  MoreVert as MoreIcon,
-  Image as ImageIcon,
-  Close as CloseIcon,
-  Mic as MicIcon,
-  Stop as StopIcon,
-  EmojiEmotions as MoodIcon
+  ArrowBack as BackIcon, Send as SendIcon, Edit as EditIcon, DeleteOutline as DeleteIcon,
+  Image as ImageIcon, Close as CloseIcon, Mic as MicIcon, EmojiEmotionsOutlined as MoodIcon,
+  Reply as ReplyIcon, ContentCopy as CopyIcon, KeyboardArrowDown as DownIcon,
+  PlayArrowRounded as PlayIcon, PauseRounded as PauseIcon, Block as BlockIcon,
+  Groups as GroupIcon, Download as DownloadIcon, ExpandMore as ChevronIcon,
 } from '@mui/icons-material';
 import {
-  collection,
-  query,
-  orderBy,
-  addDoc,
-  updateDoc,
-  deleteDoc,
-  doc,
-  onSnapshot,
-  serverTimestamp,
-  limit,
-  setDoc,
-  deleteField
-} from "../../../services/notifyingFirestore";
+  collection, query, orderBy, addDoc, updateDoc, doc, onSnapshot, serverTimestamp, limit,
+  setDoc, deleteField,
+} from '../../../services/notifyingFirestore';
 import { db } from '../../../config/firebase';
 import { useAuth } from '../../../contexts/AuthContext';
 import { UserRole } from '../../../types';
@@ -51,821 +25,716 @@ import { handleBackNavigation } from '../../../utils/navigation';
 import EmojiPicker from 'emoji-picker-react';
 
 const GLOBAL_CHAT_ID = 'chat_global_room';
+const CHAT_TITLE = 'Teachers Live Chat';
+const PAGE_SIZE = 100;
+const MAX_VOICE_SECONDS = 120;
+// Attachments live inside the Firestore message (1 MB document limit), so keep them well below it.
+const MAX_ATTACHMENT_CHARS = 700_000;
+const LONG_PRESS_MS = 450;
+const NAME_COLORS = ['#1f7aec', '#c2185b', '#7b1fa2', '#00897b', '#ef6c00', '#5d4037', '#3949ab', '#2e7d32'];
 
-// Memoized Message Component for better performance
-const MessageItem = React.memo(({ message, isOwnMessage, formatMessageDate, renderDateSeparator, prevMsg, handleMenuOpen }) => {
+const isAdminUser = user => user?.role === UserRole.ADMIN || ['gop1@gmail.com', 'premkumartenali@gmail.com'].includes(user?.email);
+const toDate = timestamp => (timestamp?.toDate ? timestamp.toDate() : timestamp ? new Date(timestamp) : null);
+const nameColor = name => NAME_COLORS[[...(name || '?')].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % NAME_COLORS.length];
+const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+
+const readAsDataUrl = blob => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(blob);
+});
+
+/** Phone photos are several MB; shrink to a chat-sized JPEG that fits in one Firestore document. */
+async function compressImage(file) {
+  const bitmap = await createImageBitmap(file).catch(async () => {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      return img;
+    } finally { URL.revokeObjectURL(url); }
+  });
+  for (const [maxSide, quality] of [[1600, 0.8], [1280, 0.72], [1024, 0.65], [800, 0.6], [640, 0.55]]) {
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL('image/jpeg', quality);
+    if (dataUrl.length <= MAX_ATTACHMENT_CHARS) return dataUrl;
+  }
+  throw new Error('This photo is too large to send. Try a smaller one.');
+}
+
+const messagePreview = message => {
+  if (!message) return '';
+  if (message.deleted) return 'Deleted message';
+  if (message.content) return message.content.slice(0, 120);
+  if (message.audioUrl) return '🎤 Voice message';
+  if (message.imageUrl) return '📷 Photo';
+  return 'Message';
+};
+
+/** WhatsApp-style voice note: play/pause, seekable progress and duration. Only one plays at a time. */
+const VoiceNote = ({ src, duration, own }) => {
+  const audioRef = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [position, setPosition] = useState(0);
+  const [length, setLength] = useState(duration || 0);
+
+  useEffect(() => {
+    const stopOthers = event => { if (event.detail !== audioRef.current) audioRef.current?.pause(); };
+    window.addEventListener('chat-audio-play', stopOthers);
+    return () => window.removeEventListener('chat-audio-play', stopOthers);
+  }, []);
+
+  const toggle = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audio.paused) {
+      window.dispatchEvent(new CustomEvent('chat-audio-play', { detail: audio }));
+      audio.play().catch(() => setPlaying(false));
+    } else audio.pause();
+  };
+  const seek = event => {
+    const audio = audioRef.current;
+    if (!audio || !length) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    audio.currentTime = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) * length;
+  };
+  const progress = length ? Math.min(100, (position / length) * 100) : 0;
+  const accent = own ? '#1f8f6d' : '#3a8de0';
+
   return (
-    <React.Fragment>
-      {renderDateSeparator(message, prevMsg)}
-      
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: { xs: 220, sm: 260 }, maxWidth: '100%', py: 0.5 }}>
+      <audio
+        ref={audioRef}
+        src={src}
+        preload="metadata"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => { setPlaying(false); setPosition(0); }}
+        onTimeUpdate={event => setPosition(event.currentTarget.currentTime)}
+        onLoadedMetadata={event => { const d = event.currentTarget.duration; if (Number.isFinite(d) && d > 0) setLength(d); }}
+      />
+      <IconButton onClick={toggle} aria-label={playing ? 'Pause voice message' : 'Play voice message'} sx={{ bgcolor: accent, color: '#fff', width: 40, height: 40, '&:hover': { bgcolor: accent } }}>
+        {playing ? <PauseIcon /> : <PlayIcon />}
+      </IconButton>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Box onClick={seek} role="slider" aria-label="Voice message position" aria-valuemin={0} aria-valuemax={Math.round(length)} aria-valuenow={Math.round(position)} sx={{ height: 18, display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
+          <Box sx={{ position: 'relative', height: 4, width: '100%', borderRadius: 2, bgcolor: 'rgba(0,0,0,0.15)' }}>
+            <Box sx={{ position: 'absolute', inset: 0, width: `${progress}%`, borderRadius: 2, bgcolor: accent }} />
+            <Box sx={{ position: 'absolute', top: '50%', left: `${progress}%`, width: 12, height: 12, borderRadius: '50%', bgcolor: accent, translate: '-50% -50%' }} />
+          </Box>
+        </Box>
+        <Typography variant="caption" sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
+          {clock(playing || position ? position : length)}
+        </Typography>
+      </Box>
+      <MicIcon sx={{ color: accent, fontSize: 20 }} />
+    </Box>
+  );
+};
+
+const MessageBubble = React.memo(({ message, own, showName, onOpenMenu, onOpenImage, onJumpTo, formatTime }) => {
+  const pressTimer = useRef(null);
+  const bubbleRef = useRef(null);
+  const cancelPress = () => { clearTimeout(pressTimer.current); pressTimer.current = null; };
+  const startPress = () => {
+    cancelPress();
+    pressTimer.current = setTimeout(() => { navigator.vibrate?.(15); onOpenMenu(bubbleRef.current, message); }, LONG_PRESS_MS);
+  };
+  const deleted = message.deleted;
+
+  return (
+    <Box id={`msg-${message.id}`} sx={{ display: 'flex', justifyContent: own ? 'flex-end' : 'flex-start', mb: 0.5, px: { xs: 0.5, sm: 2 } }}>
       <Box
+        ref={bubbleRef}
+        className="chat-bubble no-motion"
+        onTouchStart={deleted ? undefined : startPress}
+        onTouchEnd={cancelPress}
+        onTouchMove={cancelPress}
+        onContextMenu={event => { if (deleted) return; event.preventDefault(); onOpenMenu(bubbleRef.current, message); }}
         sx={{
-          display: 'flex',
-          justifyContent: isOwnMessage ? 'flex-end' : 'flex-start',
-          mb: 1
+          position: 'relative',
+          maxWidth: { xs: '82%', sm: '65%' },
+          minWidth: 80,
+          px: 1.25,
+          pt: showName ? 0.75 : 0.75,
+          pb: 0.5,
+          borderRadius: '10px',
+          borderTopRightRadius: own ? 2 : '10px',
+          borderTopLeftRadius: own ? '10px' : 2,
+          bgcolor: own ? '#d9fdd3' : '#ffffff',
+          color: '#111b21',
+          boxShadow: '0 1px 0.5px rgba(11,20,26,0.13)',
+          userSelect: 'text',
+          WebkitTouchCallout: 'none',
+          '&:hover .chat-bubble-menu': { opacity: 1 },
         }}
       >
-        {!isOwnMessage && (
-          <Avatar sx={{ width: 30, height: 30, mr: 1, mt: 0.5, fontSize: '0.8rem', bgcolor: 'secondary.main' }}>
-            {message.senderName?.[0]?.toUpperCase() || '?'}
-          </Avatar>
+        {showName && !own && (
+          <Typography variant="caption" sx={{ display: 'block', fontWeight: 700, color: nameColor(message.senderName), lineHeight: 1.4 }}>
+            {message.senderName || 'Teacher'}
+          </Typography>
         )}
 
-        <Paper
-          elevation={1}
-          sx={{
-            p: 1,
-            px: 2,
-            maxWidth: { xs: '85%', sm: '75%' },
-            minWidth: 0,
-            backgroundImage: 'none',
-            color: '#172b32',
-            borderRadius: 2,
-            borderTopRightRadius: isOwnMessage ? 0 : 2,
-            borderTopLeftRadius: !isOwnMessage ? 0 : 2,
-            bgcolor: isOwnMessage ? '#dcf8c6' : '#ffffff',
-            position: 'relative',
-            '&:hover .menu-btn': { opacity: 1 }
-          }}
-        >
-          {!isOwnMessage && (
-            <Typography variant="caption" sx={{ color: '#075E54', fontWeight: 'bold', display: 'block', mb: 0.5 }}>
-              {message.senderName || 'Anonymous'}
-            </Typography>
-          )}
-          
-          {message.content && (
-            <Typography variant="body1" sx={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap', pr: isOwnMessage ? 2 : 0 }}>
-              {message.content}
-            </Typography>
-          )}
-          {message.imageUrl && (
-            <Box sx={{ mt: 1 }}>
+        {deleted ? (
+          <Typography variant="body2" sx={{ color: '#667781', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: 0.75, pr: 6 }}>
+            <BlockIcon sx={{ fontSize: 16 }} />
+            {own ? 'You deleted this message' : 'This message was deleted'}
+          </Typography>
+        ) : (
+          <>
+            {message.replyTo && (
+              <Box
+                onClick={() => onJumpTo(message.replyTo.id)}
+                sx={{ cursor: 'pointer', borderLeft: `4px solid ${nameColor(message.replyTo.senderName)}`, bgcolor: own ? 'rgba(0,0,0,0.05)' : 'rgba(0,0,0,0.04)', borderRadius: '6px', px: 1, py: 0.5, mb: 0.5 }}
+              >
+                <Typography variant="caption" sx={{ fontWeight: 700, color: nameColor(message.replyTo.senderName), display: 'block' }}>{message.replyTo.senderName}</Typography>
+                <Typography variant="caption" sx={{ color: '#667781', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{message.replyTo.preview}</Typography>
+              </Box>
+            )}
+            {message.imageUrl && (
               <Box
                 component="img"
                 src={message.imageUrl}
-                alt="shared"
-                sx={{
-                  maxWidth: 260,
-                  width: '100%',
-                  borderRadius: 2,
-                  cursor: 'pointer'
-                }}
-                onClick={() => window.open(message.imageUrl, '_blank', 'noopener,noreferrer')}
+                alt="Shared photo"
+                loading="lazy"
+                onClick={() => onOpenImage(message)}
+                sx={{ display: 'block', width: { xs: 240, sm: 300 }, maxWidth: '100%', maxHeight: 360, objectFit: 'cover', borderRadius: '8px', cursor: 'zoom-in', mt: 0.25, mb: message.content ? 0.5 : 0 }}
               />
-            </Box>
-          )}
-          {message.audioUrl && (
-            <Box sx={{ mt: 1, width: { xs: 200, sm: 250 }, maxWidth: '100%' }}>
-               <audio controls src={message.audioUrl} style={{ width: '100%', height: 40, outline: 'none' }} />
-            </Box>
-          )}
-
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 0.5, mt: 0.5 }}>
-            {message.isEdited && (
-              <Typography variant="caption" sx={{ fontSize: '0.75rem', color: 'text.secondary', fontStyle: 'italic' }}>
-                Edited
+            )}
+            {message.audioUrl && <VoiceNote src={message.audioUrl} duration={message.duration} own={own} />}
+            {message.content && (
+              <Typography variant="body1" component="div" sx={{ fontSize: '0.95rem', lineHeight: 1.4, wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
+                {message.content}
+                {/* Spacer keeps the time from overlapping the last line, as in WhatsApp. */}
+                <Box component="span" sx={{ display: 'inline-block', width: message.isEdited ? 96 : 58 }} />
               </Typography>
             )}
-            <Typography variant="caption" sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
-              {formatMessageDate(message.timestamp)}
-            </Typography>
-          </Box>
+          </>
+        )}
 
-          {isOwnMessage && (
-            <IconButton
-              className="menu-btn"
-              aria-label="Message options"
-              size="small"
-              onClick={(e) => handleMenuOpen(e, message)}
-              sx={{
-                position: 'absolute',
-                top: 2,
-                right: 2,
-                opacity: 1,
-                transition: 'opacity 0.2s',
-                padding: 0.5,
-                bgcolor: 'rgba(255,255,255,0.5)'
-              }}
-            >
-              <MoreIcon fontSize="small" />
-            </IconButton>
-          )}
-        </Paper>
+        <Box sx={{ position: message.content || deleted ? 'absolute' : 'static', right: 8, bottom: 3, display: 'flex', justifyContent: 'flex-end', gap: 0.5, mt: message.content || deleted ? 0 : 0.25 }}>
+          {message.isEdited && !deleted && <Typography variant="caption" sx={{ fontSize: '0.68rem', color: '#667781' }}>edited</Typography>}
+          <Typography variant="caption" sx={{ fontSize: '0.68rem', color: '#667781' }}>{formatTime(message.timestamp)}</Typography>
+        </Box>
+
+        {!deleted && (
+          <IconButton
+            className="chat-bubble-menu"
+            aria-label="Message options"
+            size="small"
+            onClick={event => onOpenMenu(event.currentTarget, message)}
+            sx={{
+              position: 'absolute', top: 0, right: 0, p: 0.25, opacity: { xs: 0, md: 0 },
+              background: `linear-gradient(to left, ${own ? '#d9fdd3' : '#fff'} 60%, transparent)`,
+              borderRadius: '0 10px 0 10px', transition: 'opacity 120ms',
+              '@media (hover: none)': { display: 'none' },
+            }}
+          >
+            <ChevronIcon fontSize="small" />
+          </IconButton>
+        )}
       </Box>
-    </React.Fragment>
+    </Box>
   );
 });
-
-MessageItem.displayName = 'MessageItem';
+MessageBubble.displayName = 'MessageBubble';
 
 const MessagingPage = () => {
   const { currentUser, loading: authLoading } = useAuth();
   const navigate = useNavigate();
-  
-  const handleBack = () => {
-    handleBackNavigation(navigate, currentUser);
-  };
+  const isAdmin = isAdminUser(currentUser);
+  const allowed = currentUser?.role === UserRole.TEACHER || isAdmin;
+
   const [messages, setMessages] = useState([]);
-  const [chatError, setChatError] = useState('');
-  const [sending, setSending] = useState(false);
-  const sendingRef = useRef(false);
-  const streamRef = useRef(null);
-  const mountedRef = useRef(true);
-  const nearBottomRef = useRef(true);
-  const [messageText, setMessageText] = useState('');
+  const [pageSize, setPageSize] = useState(PAGE_SIZE);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [chatError, setChatError] = useState('');
+  const [toast, setToast] = useState('');
+  const [messageText, setMessageText] = useState('');
+  const [sending, setSending] = useState(false);
   const [editingMessage, setEditingMessage] = useState(null);
-  const [selectedImageFile, setSelectedImageFile] = useState(null);
-  const [uploadingImage, setUploadingImage] = useState(false);
-  const [anchorEl, setAnchorEl] = useState(null);
-  const [selectedMessage, setSelectedMessage] = useState(null);
-  
-  // New features state
+  const [replyingTo, setReplyingTo] = useState(null);
+  const [pendingImage, setPendingImage] = useState(null); // { dataUrl, name }
+  const [preparingImage, setPreparingImage] = useState(false);
+  const [menu, setMenu] = useState(null); // { anchor, message }
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const [viewerImage, setViewerImage] = useState(null);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [typingUsers, setTypingUsers] = useState({});
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
+  const [atBottom, setAtBottom] = useState(true);
+  const [unseen, setUnseen] = useState(0);
 
-  const messagesEndRef = useRef(null);
+  const sendingRef = useRef(false);
+  const listRef = useRef(null);
+  const atBottomRef = useRef(true);
+  const lastCountRef = useRef(0);
   const fileInputRef = useRef(null);
-  const seenMessageIdsRef = useRef(new Set());
-  const isPageFocusedRef = useRef(true);
-  
-  // New features refs
-  const mediaRecorderRef = useRef(null);
-  const audioChunksRef = useRef([]);
-  const recordingTimerRef = useRef(null);
+  const textInputRef = useRef(null);
+  const composerRef = useRef(null);
   const typingTimeoutRef = useRef(null);
-  const inputContainerRef = useRef(null);
-  const isRecordingRef = useRef(false);
-  
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      isRecordingRef.current = false;
-      clearInterval(recordingTimerRef.current);
-      clearTimeout(typingTimeoutRef.current);
-      const recorder = mediaRecorderRef.current;
-      if (recorder) {
-        recorder.onstop = null;
-        if (recorder.state !== 'inactive') recorder.stop();
-      }
-      streamRef.current?.getTracks().forEach(track => track.stop());
-      if (currentUser?.uid) updateDoc(doc(db, 'chats', GLOBAL_CHAT_ID, 'status', 'typing'), { [currentUser.uid]: deleteField() }).catch(() => {});
-    };
-  }, [currentUser?.uid]);
+  const recorderRef = useRef(null);
+  const streamRef = useRef(null);
+  const chunksRef = useRef([]);
+  const recordingTimerRef = useRef(null);
+  const recordingStartRef = useRef(0);
+  const sendVoiceRef = useRef(false);
 
-  // Track page focus state
-  useEffect(() => {
-    const handleFocus = () => {
-      isPageFocusedRef.current = true;
-    };
-    const handleBlur = () => {
-      isPageFocusedRef.current = false;
-    };
-    
-    window.addEventListener('focus', handleFocus);
-    window.addEventListener('blur', handleBlur);
-    
-    return () => {
-      window.removeEventListener('focus', handleFocus);
-      window.removeEventListener('blur', handleBlur);
-    };
-  }, []);
-  
+  const typingRef = useMemo(() => doc(db, 'chats', GLOBAL_CHAT_ID, 'status', 'typing'), []);
 
+  // Leave cleanly: stop the microphone and clear our typing flag.
+  useEffect(() => () => {
+    clearInterval(recordingTimerRef.current);
+    clearTimeout(typingTimeoutRef.current);
+    sendVoiceRef.current = false;
+    if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    if (currentUser?.uid) updateDoc(typingRef, { [currentUser.uid]: deleteField() }).catch(() => {});
+  }, [currentUser?.uid, typingRef]);
 
-  // Listen to Typing Status
   useEffect(() => {
-    if (!currentUser) return;
-    const typingRef = doc(db, 'chats', GLOBAL_CHAT_ID, 'status', 'typing');
-    const unsubscribe = onSnapshot(typingRef, (snapshot) => {
-       if (snapshot.exists()) {
-          const data = snapshot.data();
-          // Filter out current user's typing status
-          const othersTyping = Object.entries(data).filter(([uid]) => uid !== currentUser.uid);
-          setTypingUsers(Object.fromEntries(othersTyping));
-       } else {
-          setTypingUsers({});
-       }
+    if (!authLoading && !allowed) navigate('/', { replace: true });
+  }, [authLoading, allowed, navigate]);
+
+  useEffect(() => {
+    if (!currentUser?.uid || !allowed) return undefined;
+    return onSnapshot(typingRef, snapshot => {
+      const others = Object.entries(snapshot.data() || {}).filter(([uid]) => uid !== currentUser.uid);
+      setTypingUsers(Object.fromEntries(others));
     }, () => setTypingUsers({}));
+  }, [currentUser?.uid, allowed, typingRef]);
 
-    return () => unsubscribe();
-  }, [currentUser]);
-
-  // Optimized: Limit to last 100 messages and order by timestamp desc for better performance
   useEffect(() => {
-    if (!currentUser?.uid) return;
-    setLoading(true);
-    const messagesQuery = query(
-      collection(db, 'chats', GLOBAL_CHAT_ID, 'messages'),
-      orderBy('timestamp', 'desc'),
-      limit(100)
-    );
-
-    const unsubscribe = onSnapshot(messagesQuery, (snapshot) => {
-      const msgs = [];
-      snapshot.forEach((doc) => {
-        msgs.push({
-          id: doc.id,
-          ...doc.data()
-        });
-      });
-      // Reverse to show oldest first
+    if (!currentUser?.uid || !allowed) return undefined;
+    const messagesQuery = query(collection(db, 'chats', GLOBAL_CHAT_ID, 'messages'), orderBy('timestamp', 'desc'), limit(pageSize));
+    return onSnapshot(messagesQuery, snapshot => {
+      setMessages(snapshot.docs.map(item => ({ id: item.id, ...item.data() })).reverse());
+      setHasMore(snapshot.size >= pageSize);
       setChatError('');
-      setMessages(msgs.reverse());
       setLoading(false);
-    }, (error) => {
-      console.error('Error fetching messages:', error);
-      setChatError('Could not load chat. Check your connection and sign in again if access was denied.');
+    }, () => {
+      setChatError('Could not load the chat. Check your connection and try again.');
       setLoading(false);
     });
+  }, [currentUser?.uid, allowed, pageSize]);
 
-    return () => unsubscribe();
-  }, [currentUser?.uid]);
-
-  // Memoize scroll to bottom to avoid unnecessary re-renders
-  const scrollToBottom = useCallback(() => {
-    if (nearBottomRef.current) messagesEndRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' });
+  const scrollToBottom = useCallback((smooth = false) => {
+    const list = listRef.current;
+    if (list) list.scrollTo({ top: list.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+    setUnseen(0);
   }, []);
 
+  // Stick to the bottom like WhatsApp; if reading older messages, count new ones instead.
   useEffect(() => {
-    scrollToBottom();
-  }, [messages, scrollToBottom]);
+    const added = messages.length - lastCountRef.current;
+    const ownLatest = messages[messages.length - 1]?.senderId === currentUser?.uid;
+    if (atBottomRef.current || ownLatest || lastCountRef.current === 0) requestAnimationFrame(() => scrollToBottom());
+    else if (added > 0) setUnseen(count => count + added);
+    lastCountRef.current = messages.length;
+  }, [messages, currentUser?.uid, scrollToBottom]);
 
-  // Handle typing input synchronization
-  const handleTyping = (e) => {
-    setMessageText(e.target.value);
-    
+  const onScroll = event => {
+    const el = event.currentTarget;
+    const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+    atBottomRef.current = bottom;
+    setAtBottom(bottom);
+    if (bottom) setUnseen(0);
+  };
+
+  const formatTime = useCallback(timestamp => {
+    const date = toDate(timestamp);
+    return date ? format(date, 'h:mm a') : '';
+  }, []);
+
+  const dayLabel = date => (isToday(date) ? 'Today' : isYesterday(date) ? 'Yesterday' : format(date, 'd MMMM yyyy'));
+
+  const handleTyping = event => {
+    setMessageText(event.target.value);
     if (!currentUser) return;
-    const typingRef = doc(db, 'chats', GLOBAL_CHAT_ID, 'status', 'typing');
-    
-    // Update only once per burst to prevent Firebase spam crashing regular messages
-    if (!typingTimeoutRef.current) {
-        setDoc(typingRef, { [currentUser.uid]: currentUser.name || 'Someone' }, { merge: true })
-          .catch(console.error);
-    }
-
-    // Clear timeout if exists, set new one for 2 seconds
-    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-    
+    if (!typingTimeoutRef.current) setDoc(typingRef, { [currentUser.uid]: currentUser.name || 'Someone' }, { merge: true }).catch(() => {});
+    clearTimeout(typingTimeoutRef.current);
     typingTimeoutRef.current = setTimeout(() => {
-       updateDoc(typingRef, { [currentUser.uid]: deleteField() }).catch(console.error);
-       typingTimeoutRef.current = null;
+      updateDoc(typingRef, { [currentUser.uid]: deleteField() }).catch(() => {});
+      typingTimeoutRef.current = null;
     }, 2000);
   };
 
-  const handleEmojiClick = (emojiObject) => {
-    setMessageText((prev) => prev + emojiObject.emoji);
+  const replyPayload = () => (replyingTo ? { replyTo: { id: replyingTo.id, senderName: replyingTo.senderName || 'Teacher', preview: messagePreview(replyingTo) } } : {});
+
+  const postMessage = async fields => {
+    await addDoc(collection(db, 'chats', GLOBAL_CHAT_ID, 'messages'), {
+      senderId: currentUser.uid,
+      senderName: currentUser.name || 'Teacher',
+      content: '',
+      imageUrl: '',
+      audioUrl: '',
+      timestamp: serverTimestamp(),
+      isEdited: false,
+      ...replyPayload(),
+      ...fields,
+    });
+    setReplyingTo(null);
+    atBottomRef.current = true;
+  };
+
+  const handleSend = async () => {
+    const text = messageText.trim();
+    if (sendingRef.current || isRecording || (!text && !pendingImage) || !currentUser) return;
+    if (text.length > 10000) { setChatError('Please keep messages under 10,000 characters.'); return; }
+    sendingRef.current = true;
+    setSending(true);
+    setChatError('');
+    try {
+      if (editingMessage) {
+        if (!text) throw new Error('A message cannot be empty.');
+        await updateDoc(doc(db, 'chats', GLOBAL_CHAT_ID, 'messages', editingMessage.id), { content: text, isEdited: true });
+        setEditingMessage(null);
+      } else {
+        await postMessage({ content: text, imageUrl: pendingImage?.dataUrl || '', type: pendingImage ? 'image' : 'text' });
+        setPendingImage(null);
+      }
+      setMessageText('');
+      clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = null;
+      updateDoc(typingRef, { [currentUser.uid]: deleteField() }).catch(() => {});
+    } catch (error) {
+      setChatError(error.message || 'Message not sent. Please try again.');
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+    }
+  };
+
+  const pickImage = async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { setChatError('Please choose a photo.'); return; }
+    setPreparingImage(true);
+    setChatError('');
+    try {
+      setPendingImage({ dataUrl: await compressImage(file), name: file.name });
+      textInputRef.current?.focus();
+    } catch (error) {
+      setChatError(error.message || 'Could not prepare this photo.');
+    } finally {
+      setPreparingImage(false);
+    }
+  };
+
+  const stopTimer = () => { clearInterval(recordingTimerRef.current); recordingTimerRef.current = null; };
+
+  const finishRecording = send => {
+    sendVoiceRef.current = send;
+    stopTimer();
+    setIsRecording(false);
+    if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
+    else streamRef.current?.getTracks().forEach(track => track.stop());
   };
 
   const startRecording = async () => {
     try {
-      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('Voice recording is not supported in this browser.');
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('Voice messages are not supported in this browser.');
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       streamRef.current = stream;
-      if (!mountedRef.current) { stream.getTracks().forEach(track => track.stop()); return; }
-      const mimeType = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(type => MediaRecorder.isTypeSupported(type));
-      mediaRecorderRef.current = new MediaRecorder(stream, mimeType ? { mimeType, audioBitsPerSecond: 16000 } : undefined);
-      audioChunksRef.current = [];
-
-      mediaRecorderRef.current.ondataavailable = (e) => {
-        if (e.data.size > 0) audioChunksRef.current.push(e.data);
-      };
-
-      mediaRecorderRef.current.onstop = () => {
+      const mimeType = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'].find(type => MediaRecorder.isTypeSupported(type));
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType, audioBitsPerSecond: 24000 } : undefined);
+      recorderRef.current = recorder;
+      chunksRef.current = [];
+      recorder.ondataavailable = event => { if (event.data.size > 0) chunksRef.current.push(event.data); };
+      recorder.onstop = async () => {
         stream.getTracks().forEach(track => track.stop());
-        if (!isRecordingRef.current || !mountedRef.current) return;
-        isRecordingRef.current = false;
-        const audioBlob = new Blob(audioChunksRef.current, { type: mediaRecorderRef.current.mimeType });
-        
-        if (audioBlob.size > 600000) { setChatError('Voice note is too large. Please record a shorter message.'); return; }
-        const reader = new FileReader();
-        reader.onloadend = async () => {
-           if (!mountedRef.current) return;
-           try {
-             const senderName = currentUser?.name || 'Anonymous';
-             await addDoc(collection(db, 'chats', GLOBAL_CHAT_ID, 'messages'), {
-               senderId: currentUser.uid,
-               senderName: senderName,
-               content: '',
-               imageUrl: '',
-               audioUrl: reader.result,
-               type: 'audio',
-               timestamp: serverTimestamp(),
-               isEdited: false
-           });
-
-           } catch (error) {
-             console.error("Voice message error", error);
-             setChatError("Could not send voice message. Please check your connection and try again.");
-           }
-        };
-        reader.readAsDataURL(audioBlob);
-        
-        stream.getTracks().forEach(track => track.stop());
-      };
-
-      mediaRecorderRef.current.start();
-      setIsRecording(true);
-      isRecordingRef.current = true;
-      setRecordingTime(0);
-      
-      recordingTimerRef.current = setInterval(() => {
-        setRecordingTime(prev => {
-           if (prev >= 59) {
-             stopRecording();
-             return 60;
-           }
-           return prev + 1;
-        });
-      }, 1000);
-    } catch (err) {
-      console.error("Microphone access error:", err);
-      streamRef.current?.getTracks().forEach(track => track.stop());
-      setChatError(err.message || "Could not access microphone.");
-    }
-  };
-
-  const stopRecording = () => {
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop(); // triggers onstop which sends the message
-      setIsRecording(false);
-      // Let onstop reset isRecordingRef.current otherwise it aborts saving
-      clearInterval(recordingTimerRef.current);
-    }
-  };
-
-  const cancelRecording = () => {
-     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-       setIsRecording(false);
-       isRecordingRef.current = false;
-       clearInterval(recordingTimerRef.current);
-       // Overwrite onstop so it does not trigger the send
-       mediaRecorderRef.current.onstop = null;
-       const stream = mediaRecorderRef.current.stream;
-       stream.getTracks().forEach(t => t.stop());
-       mediaRecorderRef.current.stop();
-     }
-  };
-
-  const handleSend = async () => {
-    if (sendingRef.current || isRecording || (!messageText.trim() && !selectedImageFile) || !currentUser) return;
-    if (messageText.length > 10000) { setChatError('Please keep messages under 10,000 characters.'); return; }
-    if (selectedImageFile && (!selectedImageFile.type.startsWith('image/') || selectedImageFile.size > 600000)) {
-      setChatError('Choose an image smaller than 600 KB.'); return;
-    }
-    sendingRef.current = true;
-    setSending(true);
-    setChatError('');
-    nearBottomRef.current = true;
-
-    const messageContent = messageText.trim();
-    const senderName = currentUser.name || 'Anonymous';
-
-    try {
-      if (editingMessage) {
-        await updateDoc(
-          doc(db, 'chats', GLOBAL_CHAT_ID, 'messages', editingMessage.id),
-          {
-            content: messageContent,
-            isEdited: true
-          }
-        );
-        setEditingMessage(null);
-      } else {
-        let imageUrl = '';
-        if (selectedImageFile) {
-          setUploadingImage(true);
-          try {
-            // Keep the encoded attachment safely below Firestore's document size limit.
-            imageUrl = await new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve(reader.result);
-                reader.onerror = (error) => reject(error);
-                reader.readAsDataURL(selectedImageFile);
-            });
-          } catch (uploadError) {
-            console.error('Image processing failed completely:', uploadError);
-            setUploadingImage(false);
-            setChatError('Failed to process image. Please choose another file.');
-            return; // Abort send if image failed
-          }
+        if (!sendVoiceRef.current) return;
+        sendVoiceRef.current = false;
+        const seconds = Math.max(1, Math.round((Date.now() - recordingStartRef.current) / 1000));
+        try {
+          const dataUrl = await readAsDataUrl(new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' }));
+          if (dataUrl.length > MAX_ATTACHMENT_CHARS) throw new Error('Voice message is too long. Please record a shorter one.');
+          await postMessage({ audioUrl: dataUrl, type: 'audio', duration: seconds });
+        } catch (error) {
+          setChatError(error.message || 'Voice message not sent. Please try again.');
         }
-
-        await addDoc(collection(db, 'chats', GLOBAL_CHAT_ID, 'messages'), {
-          senderId: currentUser.uid,
-          senderName: senderName,
-          content: messageContent,
-          imageUrl: imageUrl || '',
-          type: 'text',
-          timestamp: serverTimestamp(),
-          isEdited: false
-        });
-        
-
-      }
-      setMessageText('');
-      setSelectedImageFile(null);
-      if (fileInputRef.current) fileInputRef.current.value = '';
+      };
+      recorder.start(250);
+      recordingStartRef.current = Date.now();
+      setRecordingTime(0);
+      setIsRecording(true);
+      recordingTimerRef.current = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - recordingStartRef.current) / 1000);
+        setRecordingTime(elapsed);
+        if (elapsed >= MAX_VOICE_SECONDS) finishRecording(true);
+      }, 250);
     } catch (error) {
-      console.error('Error sending message:', error);
-      setChatError(error.message || 'Failed to send message. Please try again.');
-    } finally {
-      setUploadingImage(false);
-      setSending(false);
-      sendingRef.current = false;
+      streamRef.current?.getTracks().forEach(track => track.stop());
+      setChatError(error.name === 'NotAllowedError' ? 'Microphone permission was denied. Allow it in your browser settings to send voice messages.' : (error.message || 'Could not start the microphone.'));
     }
   };
 
-  const handleEdit = (message) => {
-    setEditingMessage(message);
-    setMessageText(message.content);
-    setAnchorEl(null);
-  };
+  const openMenu = useCallback((anchor, message) => setMenu({ anchor, message }), []);
+  const closeMenu = () => setMenu(null);
 
-  const handleCancelEdit = () => {
+  const startReply = message => {
+    closeMenu();
     setEditingMessage(null);
-    setMessageText('');
+    setReplyingTo(message);
+    textInputRef.current?.focus();
+  };
+  const startEdit = message => {
+    closeMenu();
+    setReplyingTo(null);
+    setPendingImage(null);
+    setEditingMessage(message);
+    setMessageText(message.content || '');
+    textInputRef.current?.focus();
+  };
+  const copyText = async message => {
+    closeMenu();
+    try { await navigator.clipboard.writeText(message.content || ''); setToast('Message copied'); }
+    catch { setToast('Could not copy on this device'); }
   };
 
-  const handleDelete = async (messageId) => {
-    if (!window.confirm('Delete this message?')) return;
+  // "Delete for everyone": the bubble stays as "This message was deleted", like WhatsApp,
+  // and the text/photo/voice data is removed from the database.
+  const deleteForEveryone = async message => {
+    setConfirmDelete(null);
     try {
-      await deleteDoc(doc(db, 'chats', GLOBAL_CHAT_ID, 'messages', messageId));
-      setAnchorEl(null);
+      await updateDoc(doc(db, 'chats', GLOBAL_CHAT_ID, 'messages', message.id), {
+        deleted: true, deletedBy: currentUser.uid, deletedAt: serverTimestamp(),
+        content: '', imageUrl: '', audioUrl: '', replyTo: deleteField(),
+      });
+      if (editingMessage?.id === message.id) { setEditingMessage(null); setMessageText(''); }
     } catch (error) {
-      console.error('Error deleting message:', error);
       setChatError(error.message || 'Could not delete this message.');
     }
   };
 
-  const handleMenuOpen = (event, message) => {
-    setAnchorEl(event.currentTarget);
-    setSelectedMessage(message);
-  };
-
-  const handleMenuClose = () => {
-    setAnchorEl(null);
-    setSelectedMessage(null);
-  };
-
-  // Memoized date formatter
-  const formatMessageDate = useCallback((timestamp) => {
-    if (!timestamp) return '';
-    const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
-    if (isToday(date)) return format(date, 'h:mm a');
-    if (isYesterday(date)) return 'Yesterday ' + format(date, 'h:mm a');
-    return format(date, 'MMM d, h:mm a');
+  const jumpTo = useCallback(id => {
+    const target = document.getElementById(`msg-${id}`);
+    if (!target) { setToast('That message is older than the loaded history'); return; }
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.animate?.([{ backgroundColor: 'rgba(0,168,132,0.18)' }, { backgroundColor: 'transparent' }], { duration: 1200 });
   }, []);
 
-  // Memoized date separator renderer
-  const renderDateSeparator = useCallback((currentMsg, prevMsg) => {
-    if (!currentMsg.timestamp) return null;
-    const currDate = currentMsg.timestamp.toDate ? currentMsg.timestamp.toDate() : new Date(currentMsg.timestamp);
-    const prevDate = prevMsg?.timestamp ? (prevMsg.timestamp.toDate ? prevMsg.timestamp.toDate() : new Date(prevMsg.timestamp)) : null;
-
-    if (!prevDate || !isSameDay(currDate, prevDate)) {
-      let label = format(currDate, 'MMMM d, yyyy');
-      if (isToday(currDate)) label = 'Today';
-      if (isYesterday(currDate)) label = 'Yesterday';
-
-      return (
-        <Box sx={{ display: 'flex', justifyContent: 'center', my: 2 }}>
-          <Paper sx={{ px: 2, py: 0.5, bgcolor: 'rgba(0,0,0,0.08)', borderRadius: 4, color: 'text.secondary', fontSize: '0.75rem' }}>
-            {label}
-          </Paper>
-        </Box>
-      );
-    }
-    return null;
-  }, []);
-
-
-  // Redirect if not teacher or admin
-  useEffect(() => {
-    if (!authLoading && currentUser) {
-      const isTeacher = currentUser.role === UserRole.TEACHER;
-      const isAdmin = currentUser.role === UserRole.ADMIN || 
-        currentUser.email === 'gop1@gmail.com' || 
-        currentUser.email === 'premkumartenali@gmail.com';
-      
-      if (!isTeacher && !isAdmin) {
-        navigate('/', { replace: true });
-      }
-    } else if (!authLoading && !currentUser) {
-      navigate('/', { replace: true });
-    }
-  }, [currentUser, authLoading, navigate]);
-
-  if (loading || authLoading) {
-    return (
-      <Box display="flex" justifyContent="center" alignItems="center" minHeight="100vh">
-        <SchoolLoader />
-      </Box>
-    );
+  if (authLoading || loading) {
+    return <Box display="flex" justifyContent="center" alignItems="center" minHeight="100vh"><SchoolLoader /></Box>;
   }
+  if (!allowed) return null;
 
-  // Don't render if not authorized
-  const isTeacher = currentUser?.role === UserRole.TEACHER;
-  const isAdmin = currentUser?.role === UserRole.ADMIN || 
-    currentUser?.email === 'gop1@gmail.com' || 
-    currentUser?.email === 'premkumartenali@gmail.com';
-  
-  if (!isTeacher && !isAdmin) {
-    return null;
-  }
+  const typingNames = Object.values(typingUsers);
+  const subtitle = typingNames.length
+    ? `${typingNames.slice(0, 2).join(', ')}${typingNames.length > 2 ? ` +${typingNames.length - 2}` : ''} typing…`
+    : 'Teachers and admins · tap and hold a message for options';
+  const menuMessage = menu?.message;
+  const ownMenu = menuMessage?.senderId === currentUser.uid;
+  const canSend = Boolean(messageText.trim() || pendingImage);
 
   return (
-    <Box className="admin-page" sx={{ display: 'flex', flexDirection: 'column', height: '100dvh', minHeight: 0, bgcolor: '#e5ddd5' }}>
-      
-      {/* 1. Header */}
-      <AppBar position="static" elevation={2} sx={{ backgroundImage: 'none', flexShrink: 0, bgcolor: '#075E54', zIndex: 10 }}>
-        <Toolbar sx={{ minHeight: '64px !important' }}>
-          <IconButton aria-label="Go back" edge="start" color="inherit" onClick={handleBack} sx={{ mr: 1 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100dvh', minHeight: 0, bgcolor: '#efeae2' }}>
+      <AppBar position="static" elevation={0} className="no-motion" sx={{ bgcolor: '#008069', backgroundImage: 'none', flexShrink: 0 }}>
+        <Toolbar sx={{ minHeight: '60px !important', px: { xs: 1, sm: 2 } }}>
+          <IconButton aria-label="Go back" edge="start" color="inherit" onClick={() => handleBackNavigation(navigate, currentUser)} sx={{ mr: 0.5 }}>
             <BackIcon />
           </IconButton>
-          <Avatar sx={{ mr: 2, bgcolor: '#25D366', width: 40, height: 40, fontWeight: 'bold' }}>P</Avatar>
-          <Box sx={{ flexGrow: 1 }}>
-            <Typography variant="h6" sx={{ fontWeight: 'bold', lineHeight: 1.2 }}>
-              Pillars of Sunday School
-            </Typography>
-            <Typography variant="caption" sx={{ opacity: 0.8, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', backgroundColor: '#25D366' }}></span>
-              {messages.length === 0 ? 'Start the conversation' : `${messages.length} messages`}
-            </Typography>
+          <Avatar sx={{ mr: 1.5, bgcolor: '#25D366', width: 40, height: 40 }}><GroupIcon /></Avatar>
+          <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }} noWrap>{CHAT_TITLE}</Typography>
+            <Typography variant="caption" noWrap sx={{ display: 'block', opacity: 0.85, fontStyle: typingNames.length ? 'italic' : 'normal' }}>{subtitle}</Typography>
           </Box>
         </Toolbar>
       </AppBar>
 
-      {chatError && <Alert severity="error" onClose={() => setChatError('')} sx={{ borderRadius: 0 }}>{chatError}</Alert>}
-      {/* 2. Messages Area */}
+      {chatError && <Alert severity="error" onClose={() => setChatError('')} sx={{ borderRadius: 0, flexShrink: 0 }}>{chatError}</Alert>}
+
       <Box
-        className="admin-chat-messages"
-        onScroll={event => { const el = event.currentTarget; nearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100; }}
+        ref={listRef}
+        onScroll={onScroll}
         sx={{
-          flex: 1,
-          minHeight: 0,
-          overflow: 'auto',
-          p: { xs: 1.5, sm: 2 },
-          backgroundImage: 'url("https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png")', // Subtle chat pattern
-          backgroundRepeat: 'repeat',
-          backgroundSize: '400px'
+          flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', py: 1.5,
+          backgroundImage: 'url("/admin-chat-pattern.svg")', backgroundRepeat: 'repeat', backgroundSize: '320px',
         }}
       >
-        {messages.length === 0 && !chatError ? <Typography sx={{ textAlign: 'center', py: 4 }}>No messages yet. Start the conversation below.</Typography> : (
-          messages.map((message, index) => {
-            const isOwnMessage = message.senderId === currentUser?.uid;
-            const prevMsg = index > 0 ? messages[index - 1] : null;
-
-            return (
-              <MessageItem
-                key={message.id}
-                message={message}
-                isOwnMessage={isOwnMessage}
-                formatMessageDate={formatMessageDate}
-                renderDateSeparator={renderDateSeparator}
-                prevMsg={prevMsg}
-                handleMenuOpen={handleMenuOpen}
-              />
-            );
-          })
+        {hasMore && (
+          <Box sx={{ textAlign: 'center', mb: 1 }}>
+            <Button size="small" variant="contained" color="inherit" onClick={() => { atBottomRef.current = false; setPageSize(size => size + PAGE_SIZE); }} sx={{ bgcolor: '#fff', borderRadius: 4, boxShadow: 1, textTransform: 'none' }}>
+              Load earlier messages
+            </Button>
+          </Box>
         )}
-        {Object.keys(typingUsers).length > 0 && (
-           <Box sx={{ display: 'flex', alignItems: 'center', mb: 1, mt: 1 }}>
-              <Paper elevation={1} sx={{ px: 2, py: 1, borderRadius: 3, bgcolor: '#ffffff', display: 'flex', alignItems: 'center' }}>
-                 <Typography variant="body2" sx={{ color: '#00a884', fontStyle: 'italic', fontWeight: 500 }}>
-                    {Object.values(typingUsers).join(', ')} {Object.keys(typingUsers).length > 1 ? 'are' : 'is'} typing...
-                 </Typography>
-              </Paper>
-           </Box>
+        {messages.length === 0 && !chatError && (
+          <Box sx={{ textAlign: 'center', mt: 6, px: 3 }}>
+            <Typography sx={{ display: 'inline-block', bgcolor: '#fff8c4', borderRadius: 2, px: 2, py: 1, fontSize: '0.85rem', color: '#54656f' }}>
+              No messages yet. Say hello to the team 👋
+            </Typography>
+          </Box>
         )}
-        <div ref={messagesEndRef} />
+        {messages.map((message, index) => {
+          const prev = messages[index - 1];
+          const date = toDate(message.timestamp);
+          const prevDate = toDate(prev?.timestamp);
+          const newDay = date && (!prevDate || !isSameDay(date, prevDate));
+          const own = message.senderId === currentUser.uid;
+          const showName = !own && (newDay || prev?.senderId !== message.senderId);
+          return (
+            <React.Fragment key={message.id}>
+              {newDay && (
+                <Box sx={{ display: 'flex', justifyContent: 'center', my: 1.5 }}>
+                  <Typography sx={{ bgcolor: '#ffffff', color: '#54656f', fontSize: '0.75rem', px: 1.5, py: 0.5, borderRadius: 2, boxShadow: '0 1px 0.5px rgba(11,20,26,0.13)' }}>{dayLabel(date)}</Typography>
+                </Box>
+              )}
+              {!newDay && prev?.senderId !== message.senderId && <Box sx={{ height: 6 }} />}
+              <MessageBubble message={message} own={own} showName={showName} onOpenMenu={openMenu} onOpenImage={setViewerImage} onJumpTo={jumpTo} formatTime={formatTime} />
+            </React.Fragment>
+          );
+        })}
+        {typingNames.length > 0 && (
+          <Box sx={{ px: { xs: 0.5, sm: 2 }, mt: 0.5 }}>
+            <Typography sx={{ display: 'inline-block', bgcolor: '#fff', borderRadius: '10px', px: 1.5, py: 0.75, fontSize: '0.85rem', color: '#00a884', fontStyle: 'italic', boxShadow: '0 1px 0.5px rgba(11,20,26,0.13)' }}>
+              {subtitle}
+            </Typography>
+          </Box>
+        )}
       </Box>
 
-      {/* 3. Input Area */}
-      <Box className="admin-chat-composer"
-        sx={{ 
-          p: 1.5, 
-          bgcolor: '#f0f0f0', 
-          display: 'flex', 
-          flexDirection: 'column',
-          position: 'relative',
-          zIndex: 10
-        }}
-      >
-        {/* Edit Mode & File Preview Container above input */}
-        {(editingMessage || selectedImageFile) && (
-          <Fade in={true}>
-            <Box 
-                sx={{ 
-                    bgcolor: 'white', 
-                    p: 1.5, 
-                    mb: 1.5,
-                    borderRadius: 2,
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
-                    borderLeft: `4px solid ${editingMessage ? '#00a884' : '#1976d2'}`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1.5
-                }}
-            >
-                {editingMessage ? (
-                   <>
-                     <EditIcon sx={{ color: '#00a884' }} />
-                     <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                         <Typography variant="caption" sx={{ color: '#00a884', fontWeight: 'bold' }}>Editing Message</Typography>
-                         <Typography variant="body2" color="text.secondary" noWrap sx={{ fontStyle: 'italic' }}>{editingMessage.content}</Typography>
-                     </Box>
-                     <IconButton size="small" onClick={handleCancelEdit} disabled={sending} aria-label="Cancel editing" sx={{ bgcolor: 'rgba(0,0,0,0.04)' }}>
-                         <CloseIcon fontSize="small" />
-                     </IconButton>
-                   </>
-                ) : selectedImageFile ? (
-                   <>
-                     <ImageIcon sx={{ color: '#1976d2' }} />
-                     <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                         <Typography variant="caption" sx={{ color: '#1976d2', fontWeight: 'bold' }}>Attached Image</Typography>
-                         <Typography variant="body2" color="text.secondary" noWrap>{selectedImageFile.name}</Typography>
-                     </Box>
-                     <IconButton
-                       size="small"
-                       onClick={() => {
-                         setSelectedImageFile(null);
-                         if (fileInputRef.current) fileInputRef.current.value = '';
-                       }}
-                       sx={{ bgcolor: 'rgba(0,0,0,0.04)' }}
-                     >
-                       <CloseIcon fontSize="small" />
-                     </IconButton>
-                   </>
-                ) : null}
+      {!atBottom && (
+        <Badge badgeContent={unseen} color="success" sx={{ position: 'fixed', right: 18, bottom: 'calc(96px + env(safe-area-inset-bottom))', zIndex: 20 }}>
+          <Fab size="small" aria-label="Scroll to latest messages" onClick={() => scrollToBottom(true)} sx={{ bgcolor: '#fff', color: '#54656f', '&:hover': { bgcolor: '#f5f5f5' } }}>
+            <DownIcon />
+          </Fab>
+        </Badge>
+      )}
+
+      {/* Composer */}
+      <Box ref={composerRef} sx={{ flexShrink: 0, bgcolor: '#f0f2f5', px: { xs: 1, sm: 2 }, pt: 1, pb: 'calc(8px + env(safe-area-inset-bottom))' }}>
+        {(replyingTo || editingMessage || pendingImage) && (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, bgcolor: '#fff', borderRadius: '10px 10px 0 0', p: 1, mb: '-2px', borderLeft: `4px solid ${editingMessage ? '#00a884' : replyingTo ? nameColor(replyingTo.senderName) : '#53bdeb'}` }}>
+            {pendingImage && <Box component="img" src={pendingImage.dataUrl} alt="" sx={{ width: 52, height: 52, objectFit: 'cover', borderRadius: 1 }} />}
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: editingMessage ? '#00a884' : replyingTo ? nameColor(replyingTo.senderName) : '#027eb5', display: 'block' }}>
+                {editingMessage ? 'Edit message' : replyingTo ? `Replying to ${replyingTo.senderId === currentUser.uid ? 'yourself' : replyingTo.senderName}` : 'Photo ready to send — add a caption'}
+              </Typography>
+              <Typography variant="body2" noWrap color="text.secondary">
+                {editingMessage ? editingMessage.content : replyingTo ? messagePreview(replyingTo) : pendingImage?.name}
+              </Typography>
             </Box>
-          </Fade>
+            <IconButton size="small" aria-label="Cancel" onClick={() => { if (editingMessage) setMessageText(''); setEditingMessage(null); setReplyingTo(null); setPendingImage(null); }}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </Box>
         )}
 
-        {/* Emoji Content Popover */}
-        <Popover
-          open={showEmojiPicker}
-          anchorEl={inputContainerRef.current}
-          onClose={() => setShowEmojiPicker(false)}
-          anchorOrigin={{
-            vertical: 'top',
-            horizontal: 'left',
-          }}
-          transformOrigin={{
-            vertical: 'bottom',
-            horizontal: 'left',
-          }}
-          PaperProps={{
-            sx: { borderRadius: 3, mb: 1, boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }
-          }}
-        >
-          <EmojiPicker onEmojiClick={(emojiObj) => {
-             handleEmojiClick(emojiObj);
-          }} width={320} height={400} />
-        </Popover>
+        <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={pickImage} />
 
-        {/* WhatsApp-style Input Bar */}
         <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 1 }}>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            style={{ display: 'none' }}
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (!f) return;
-              if (!f.type.startsWith('image/') || f.size > 600000) { setChatError('Choose an image smaller than 600 KB.'); e.target.value = ''; return; }
-              setChatError('');
-              setSelectedImageFile(f);
-            }}
-          />
-
-          <Box sx={{ flexGrow: 1, minWidth: 0, position: 'relative', display: 'flex', alignItems: 'center' }} ref={inputContainerRef}>
-             <IconButton
-               onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-               disabled={isRecording || sending}
-               sx={{ position: 'absolute', left: 8, bottom: 4, color: showEmojiPicker ? '#00a884' : '#8696a0', zIndex: 1 }}
-               aria-label="Emoji"
-             >
-               <MoodIcon />
-             </IconButton>
-             <TextField
-               fullWidth
-               placeholder={isRecording ? "Recording..." : "Type a message"}
-               variant="outlined"
-               multiline
-               maxRows={4}
-               value={messageText}
-               disabled={sending || isRecording}
-               inputProps={{ 'aria-label': 'Message', maxLength: 10000 }}
-               onChange={handleTyping}
-               onKeyDown={(e) => {
-                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                   e.preventDefault();
-                   handleSend();
-                 }
-               }}
-               sx={{
-                 bgcolor: 'white',
-                 borderRadius: '24px',
-                 '& .MuiOutlinedInput-root': {
-                   borderRadius: '24px',
-                   py: 1.5,
-                   pl: 6, // Make room for emoji icon
-                   pr: 6, // Make room for attach icon
-                   '& fieldset': {
-                     border: 'none',
-                   }
-                 }
-               }}
-             />
-             <IconButton
-               onClick={() => fileInputRef.current?.click()}
-               disabled={sending || uploadingImage || isRecording}
-               sx={{ position: 'absolute', right: 8, bottom: 4, color: '#8696a0', zIndex: 1 }}
-               aria-label="Attach image"
-             >
-               <ImageIcon />
-             </IconButton>
-          </Box>
-
-          {(messageText.trim() || editingMessage || selectedImageFile) ? (
-             <IconButton
-               onClick={handleSend}
-               aria-label={editingMessage ? "Save message" : "Send message"}
-               disabled={sending || uploadingImage || isRecording}
-               sx={{
-                 bgcolor: '#00a884',
-                 color: 'white',
-                 width: 50,
-                 height: 50,
-                 mb: 0.5,
-                 flexShrink: 0,
-                 '&:hover': { bgcolor: '#008f6f' },
-                 transition: 'background-color 0.2s',
-                 boxShadow: '0 2px 5px rgba(0,0,0,0.2)'
-               }}
-             >
-               {sending ? <SchoolLoader inline /> : editingMessage ? <EditIcon /> : <SendIcon sx={{ ml: 0.5 }} />}
-             </IconButton>
-          ) : isRecording ? (
-             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-                <Typography variant="body2" color="error" sx={{ fontWeight: 'bold', minWidth: 40, textAlign: 'center' }}>
-                   {Math.floor(recordingTime / 60)}:{(recordingTime % 60).toString().padStart(2, '0')}
-                </Typography>
-                <IconButton onClick={cancelRecording} sx={{ color: 'error.main', width: 40, height: 40 }}>
-                   <DeleteIcon />
-                </IconButton>
-                <IconButton onClick={stopRecording} sx={{ bgcolor: '#00a884', color: 'white', width: 50, height: 50, flexShrink: 0, boxShadow: '0 2px 5px rgba(0,0,0,0.2)', '&:hover': { bgcolor: '#008f6f' } }}>
-                   <SendIcon sx={{ ml: 0.5 }} />
-                </IconButton>
-             </Box>
+          {isRecording ? (
+            <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', gap: 1.5, bgcolor: '#fff', borderRadius: '24px', px: 1, minHeight: 48 }}>
+              <IconButton aria-label="Cancel recording" onClick={() => finishRecording(false)} sx={{ color: '#e53935' }}><DeleteIcon /></IconButton>
+              <Box className="chat-rec-dot" sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: '#e53935' }} />
+              <Typography sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>{clock(recordingTime)}</Typography>
+              <Typography variant="body2" color="text.secondary" noWrap sx={{ flex: 1 }}>Recording… max {MAX_VOICE_SECONDS / 60} min</Typography>
+            </Box>
           ) : (
-             <IconButton
-               onClick={startRecording}
-               aria-label="Record voice message"
-               disabled={sending || uploadingImage}
-               sx={{
-                 bgcolor: '#00a884',
-                 color: 'white',
-                 width: 50,
-                 height: 50,
-                 mb: 0.5,
-                 flexShrink: 0,
-                 '&:hover': { bgcolor: '#008f6f' },
-                 transition: 'background-color 0.2s',
-                 boxShadow: '0 2px 5px rgba(0,0,0,0.2)'
-               }}
-             >
-               <MicIcon />
-             </IconButton>
+            <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'flex-end', bgcolor: '#fff', borderRadius: '24px', px: 0.5 }}>
+              <IconButton aria-label="Emoji" onClick={() => setShowEmojiPicker(open => !open)} sx={{ color: showEmojiPicker ? '#00a884' : '#54656f', mb: 0.25 }}><MoodIcon /></IconButton>
+              <TextField
+                inputRef={textInputRef}
+                fullWidth
+                multiline
+                maxRows={5}
+                variant="standard"
+                placeholder={pendingImage ? 'Add a caption' : 'Message'}
+                value={messageText}
+                onChange={handleTyping}
+                disabled={sending}
+                onKeyDown={event => {
+                  // Enter sends on computers; on phones Enter adds a new line, like WhatsApp.
+                  if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && window.matchMedia('(hover: hover)').matches) {
+                    event.preventDefault();
+                    handleSend();
+                  }
+                }}
+                InputProps={{ disableUnderline: true, sx: { py: 1.25, fontSize: '0.98rem' } }}
+                inputProps={{ 'aria-label': 'Message', maxLength: 10000 }}
+              />
+              {!editingMessage && (
+                <IconButton aria-label="Attach photo" onClick={() => fileInputRef.current?.click()} disabled={preparingImage || sending} sx={{ color: '#54656f', mb: 0.25 }}>
+                  {preparingImage ? <SchoolLoader inline /> : <ImageIcon />}
+                </IconButton>
+              )}
+            </Box>
           )}
+
+          <IconButton
+            aria-label={isRecording ? 'Send voice message' : canSend || editingMessage ? (editingMessage ? 'Save edit' : 'Send message') : 'Record voice message'}
+            onClick={isRecording ? () => finishRecording(true) : canSend || editingMessage ? handleSend : startRecording}
+            disabled={sending || preparingImage}
+            sx={{ bgcolor: '#00a884', color: '#fff', width: 48, height: 48, flexShrink: 0, '&:hover': { bgcolor: '#008f72' }, '&.Mui-disabled': { bgcolor: '#8fd8c6', color: '#fff' } }}
+          >
+            {sending ? <SchoolLoader inline /> : editingMessage ? <EditIcon /> : canSend || isRecording ? <SendIcon sx={{ ml: 0.25 }} /> : <MicIcon />}
+          </IconButton>
         </Box>
       </Box>
 
-      {/* Context Menu */}
-      <Menu
-        anchorEl={anchorEl}
-        open={Boolean(anchorEl)}
-        onClose={handleMenuClose}
-        PaperProps={{
-            elevation: 3,
-            sx: { borderRadius: 2, minWidth: 120 }
-        }}
+      <Popover
+        open={showEmojiPicker}
+        anchorEl={composerRef.current}
+        onClose={() => setShowEmojiPicker(false)}
+        anchorOrigin={{ vertical: 'top', horizontal: 'left' }}
+        transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}
       >
-        <MenuItem onClick={() => handleEdit(selectedMessage)}>
-          <EditIcon fontSize="small" sx={{ mr: 1.5, color: 'text.secondary' }} />
-          Edit
-        </MenuItem>
-        <MenuItem disabled={!isAdmin} onClick={() => handleDelete(selectedMessage?.id)} sx={{ color: 'error.main' }}>
-          <DeleteIcon fontSize="small" sx={{ mr: 1.5 }} />
-          {isAdmin ? 'Delete' : 'Only administrators can delete'}
-        </MenuItem>
+        <EmojiPicker onEmojiClick={emoji => setMessageText(text => text + emoji.emoji)} width={320} height={380} lazyLoadEmojis />
+      </Popover>
+
+      <Menu anchorEl={menu?.anchor} open={Boolean(menu)} onClose={closeMenu} anchorOrigin={{ vertical: 'bottom', horizontal: ownMenu ? 'right' : 'left' }} transformOrigin={{ vertical: 'top', horizontal: ownMenu ? 'right' : 'left' }} PaperProps={{ sx: { borderRadius: 2, minWidth: 180 } }}>
+        <MenuItem onClick={() => startReply(menuMessage)}><ListItemIcon><ReplyIcon fontSize="small" /></ListItemIcon>Reply</MenuItem>
+        {menuMessage?.content && <MenuItem onClick={() => copyText(menuMessage)}><ListItemIcon><CopyIcon fontSize="small" /></ListItemIcon>Copy</MenuItem>}
+        {ownMenu && menuMessage?.content && !menuMessage?.audioUrl && <MenuItem onClick={() => startEdit(menuMessage)}><ListItemIcon><EditIcon fontSize="small" /></ListItemIcon>Edit</MenuItem>}
+        {(ownMenu || isAdmin) && (
+          <MenuItem onClick={() => { const message = menuMessage; closeMenu(); setConfirmDelete(message); }} sx={{ color: 'error.main' }}>
+            <ListItemIcon><DeleteIcon fontSize="small" color="error" /></ListItemIcon>Delete for everyone
+          </MenuItem>
+        )}
       </Menu>
+
+      <Dialog open={Boolean(confirmDelete)} onClose={() => setConfirmDelete(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Delete message?</DialogTitle>
+        <DialogContent>
+          <Typography color="text.secondary">
+            {confirmDelete?.senderId === currentUser.uid ? 'This message will be deleted for everyone in the chat.' : `This deletes ${confirmDelete?.senderName || 'this teacher'}'s message for everyone.`}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmDelete(null)}>Cancel</Button>
+          <Button color="error" variant="contained" onClick={() => deleteForEveryone(confirmDelete)}>Delete for everyone</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog fullScreen open={Boolean(viewerImage)} onClose={() => setViewerImage(null)} PaperProps={{ sx: { bgcolor: '#0b141a' } }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 1, color: '#e9edef' }}>
+          <IconButton aria-label="Close photo" onClick={() => setViewerImage(null)} sx={{ color: 'inherit' }}><BackIcon /></IconButton>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography noWrap sx={{ fontWeight: 600 }}>{viewerImage?.senderId === currentUser.uid ? 'You' : viewerImage?.senderName}</Typography>
+            <Typography variant="caption" sx={{ opacity: 0.7 }}>{toDate(viewerImage?.timestamp) ? format(toDate(viewerImage.timestamp), 'd MMM yyyy, h:mm a') : ''}</Typography>
+          </Box>
+          <IconButton aria-label="Download photo" component="a" href={viewerImage?.imageUrl} download={`bethel-chat-${viewerImage?.id || 'photo'}.jpg`} sx={{ color: 'inherit' }}><DownloadIcon /></IconButton>
+        </Box>
+        <Box onClick={() => setViewerImage(null)} sx={{ flex: 1, minHeight: 0, display: 'grid', placeItems: 'center', p: 1 }}>
+          {viewerImage && <Box component="img" src={viewerImage.imageUrl} alt="Shared photo" onClick={event => event.stopPropagation()} sx={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />}
+        </Box>
+        {viewerImage?.content && <Typography sx={{ color: '#e9edef', textAlign: 'center', p: 2, whiteSpace: 'pre-wrap' }}>{viewerImage.content}</Typography>}
+      </Dialog>
+
+      <Snackbar open={Boolean(toast)} autoHideDuration={2000} onClose={() => setToast('')} message={toast} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }} />
     </Box>
   );
 };

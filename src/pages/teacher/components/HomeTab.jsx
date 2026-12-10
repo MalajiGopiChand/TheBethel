@@ -246,7 +246,7 @@ const HomeTab = () => {
 
   const quickActions = [
     {
-      title: 'Live Chat',
+      title: 'Teachers Live Chat',
       icon: <ChatIcon />,
       colorStart: '#4FACFE',
       colorEnd: '#00F2FE',
