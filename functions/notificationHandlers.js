@@ -62,20 +62,29 @@ async function publish(eventId, people, message, actorUid) {
     }));
   }
 }
+// Each kind has /notify/<kind>.png (colour icon) and /notify/badge-<kind>.png (status-bar badge).
+const NOTIFICATION_KINDS = new Set(['attendance', 'dollars', 'homework', 'announcement', 'chat', 'complaint', 'schedule', 'finance', 'student', 'teacher', 'report']);
 export const pushOnInboxCreated = onDocumentCreated(trigger('user_notifications/{uid}/items/{id}'), async event => {
   const note = event.data?.data();
   if (!note) return;
   const tokenDocs = await db.collection('pushTokens').where('uid', '==', event.params.uid).get();
   const unique = new Map(tokenDocs.docs.filter(item => item.data().token).map(item => [item.data().token, item]));
   const entries = [...unique.entries()];
+  const kind = NOTIFICATION_KINDS.has(note.type) ? note.type : 'default';
   for (let offset = 0; offset < entries.length; offset += 500) {
     const chunk = entries.slice(offset, offset + 500);
     const result = await admin.messaging().sendEachForMulticast({
       tokens: chunk.map(([token]) => token),
       notification: { title: note.title, body: note.body },
-      data: { title: note.title, body: note.body, url: note.url, tag: event.params.id, recipientUid: event.params.uid },
-      webpush: { headers: { TTL: '86400' }, notification: { icon: '/image.png', badge: '/image.png', tag: event.params.id, data: { url: note.url, recipientUid: event.params.uid } } },
-      android: { priority: 'high', notification: { tag: event.params.id } },
+      data: { title: note.title, body: note.body, url: note.url, tag: event.params.id, recipientUid: event.params.uid, type: kind },
+      webpush: {
+        headers: { TTL: '86400', Urgency: 'high' },
+        // silent:false + renotify asks the OS to play its notification sound and vibrate
+        // every time; browsers do not allow a custom sound file for web push.
+        notification: { icon: `/notify/${kind}.png`, badge: `/notify/badge-${kind}.png`, tag: event.params.id, renotify: true, silent: false, vibrate: [180, 80, 180], timestamp: Date.now(), data: { url: note.url, recipientUid: event.params.uid, type: kind } },
+      },
+      android: { priority: 'high', notification: { tag: event.params.id, sound: 'default', defaultVibrateTimings: true } },
+      apns: { payload: { aps: { sound: 'default' } } },
     });
     let retry = false;
     await Promise.all(result.responses.map(async (response, index) => {

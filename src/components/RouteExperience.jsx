@@ -88,6 +88,90 @@ const ScrollMemory = () => {
   return null;
 };
 
+const EDGE_ZONE = 28;
+const COMMIT_DISTANCE = 90;
+const MAX_PULL = 120;
+const BLOCKED_TARGETS = 'input, textarea, select, [contenteditable="true"], .MuiModal-root, .MuiSlider-root, .MuiTabs-scroller, .no-swipe-back';
+
+/** iPhone Safari (not the installed app) already has a native edge swipe; do not double it. */
+const nativeSwipeExists = () => {
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+  return ios && !standalone;
+};
+
+/**
+ * Swipe right from the left edge to go back, with an arrow bubble that follows the finger.
+ * Only active when there is in-app history to return to.
+ */
+const SwipeBack = () => {
+  const navigate = useNavigate();
+  const bubbleRef = useRef(null);
+
+  useEffect(() => {
+    if (!('ontouchstart' in window) || nativeSwipeExists()) return undefined;
+    let start = null;
+    let tracking = false;
+
+    const paint = (pull, ready) => {
+      const bubble = bubbleRef.current;
+      if (!bubble) return;
+      bubble.style.opacity = String(Math.min(pull / 50, 1));
+      bubble.style.translate = `${Math.min(pull, MAX_PULL) * 0.55 - 44}px -50%`;
+      bubble.classList.toggle('swipe-back--ready', ready);
+    };
+    const reset = () => {
+      start = null; tracking = false;
+      const bubble = bubbleRef.current;
+      if (bubble) { bubble.style.opacity = '0'; bubble.style.translate = '-44px -50%'; bubble.classList.remove('swipe-back--ready'); }
+    };
+
+    const onStart = event => {
+      const touch = event.touches[0];
+      if (event.touches.length !== 1 || touch.clientX > EDGE_ZONE) return;
+      if (!(window.history.state?.idx > 0)) return;
+      if (event.target instanceof Element && event.target.closest(BLOCKED_TARGETS)) return;
+      start = { x: touch.clientX, y: touch.clientY };
+    };
+    const onMove = event => {
+      if (!start) return;
+      const touch = event.touches[0];
+      const dx = touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
+      if (!tracking) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { reset(); return; }
+        if (dx < 10) return;
+        tracking = true;
+      }
+      paint(dx, dx >= COMMIT_DISTANCE);
+    };
+    const onEnd = event => {
+      if (!start) return;
+      const dx = (event.changedTouches[0]?.clientX ?? start.x) - start.x;
+      const go = tracking && dx >= COMMIT_DISTANCE;
+      reset();
+      if (go) { navigator.vibrate?.(12); navigate(-1); }
+    };
+
+    window.addEventListener('touchstart', onStart, { passive: true });
+    window.addEventListener('touchmove', onMove, { passive: true });
+    window.addEventListener('touchend', onEnd, { passive: true });
+    window.addEventListener('touchcancel', reset, { passive: true });
+    return () => {
+      window.removeEventListener('touchstart', onStart);
+      window.removeEventListener('touchmove', onMove);
+      window.removeEventListener('touchend', onEnd);
+      window.removeEventListener('touchcancel', reset);
+    };
+  }, [navigate]);
+
+  return (
+    <div ref={bubbleRef} className="swipe-back" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    </div>
+  );
+};
+
 /** Replays a light enter animation on route change without remounting nested layouts. */
 export const useRouteTransition = ref => {
   const location = useLocation();
@@ -105,6 +189,7 @@ const RouteExperience = () => (
   <>
     <NavigationBridge />
     <ScrollMemory />
+    <SwipeBack />
   </>
 );
 

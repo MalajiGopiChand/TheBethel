@@ -10,9 +10,50 @@ export async function requestNotificationPermission() {
   return (await Notification.requestPermission()) === 'granted';
 }
 // Passive events never prompt for permission; users enable push with a button.
+const KINDS = ['attendance', 'dollars', 'homework', 'announcement', 'chat', 'complaint', 'schedule', 'finance', 'student', 'teacher', 'report'];
+export const notificationKind = type => (KINDS.includes(type) ? type : 'default');
+export const notificationIcon = type => `/notify/${notificationKind(type)}.png`;
+
+let audioContext = null;
+/** A short two-note chime made with Web Audio, so no sound file has to load. */
+export function playNotificationChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    audioContext = audioContext || new AudioCtx();
+    if (audioContext.state === 'suspended') void audioContext.resume();
+    const start = audioContext.currentTime + 0.01;
+    [[880, 0], [1318.5, 0.13]].forEach(([frequency, offset]) => {
+      const tone = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      tone.type = 'sine';
+      tone.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, start + offset);
+      gain.gain.exponentialRampToValueAtTime(0.22, start + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.35);
+      tone.connect(gain).connect(audioContext.destination);
+      tone.start(start + offset);
+      tone.stop(start + offset + 0.4);
+    });
+    navigator.vibrate?.([120, 60, 120]);
+  } catch { /* Sound is a nicety; never block the notification. */ }
+}
+
+// Browsers block audio until the user interacts once; unlock it on the first tap.
+if (typeof window !== 'undefined') {
+  const unlock = () => {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) { audioContext = audioContext || new AudioCtx(); void audioContext.resume(); }
+    } catch { /* ignore */ }
+  };
+  window.addEventListener('pointerdown', unlock, { once: true, passive: true });
+}
+
 export async function showAppNotification(title, body, options = {}) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
-  const payload = { body, icon: '/image.png', badge: '/image.png', tag: options.tag || 'bethel-ams', data: options.data || {} };
+  const kind = notificationKind(options.type || options.data?.type);
+  const payload = { body, icon: `/notify/${kind}.png`, badge: `/notify/badge-${kind}.png`, tag: options.tag || 'bethel-ams', renotify: true, silent: false, vibrate: [180, 80, 180], data: options.data || {} };
   try {
     const registration = await navigator.serviceWorker?.getRegistration('/firebase-cloud-messaging-push-scope');
     if (registration) { await registration.showNotification(title, payload); return true; }
@@ -69,8 +110,10 @@ export async function listenForForegroundPushMessages(handler) {
   if (!messaging) return () => {};
   return onMessage(messaging, payload => {
     if (payload.data?.recipientUid && payload.data.recipientUid !== auth.currentUser?.uid) return;
+    // The app is open, so the OS may stay quiet; play an in-app chime as well.
+    playNotificationChime();
     showAppNotification(payload.notification?.title || payload.data?.title || 'Bethel AMS', payload.notification?.body || payload.data?.body || '', {
-      tag: payload.data?.tag || 'push', data: { url: payload.data?.url || '/' },
+      tag: payload.data?.tag || 'push', type: payload.data?.type, data: { url: payload.data?.url || '/', type: payload.data?.type },
     });
     handler?.(payload);
   });

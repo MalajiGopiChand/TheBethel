@@ -1,13 +1,13 @@
 import SchoolLoader from './SchoolLoader';
 import React, { useEffect, useState } from 'react';
 import { collection, query, onSnapshot, orderBy, limit, updateDoc, doc } from "../services/notifyingFirestore";
-import { Box, IconButton, Badge, Drawer, Typography, Button, Alert, Stack, List, ListItemButton, ListItemText, Divider, Tooltip } from '@mui/material';
+import { Box, IconButton, Badge, Drawer, Typography, Button, Alert, Stack, List, ListItemButton, ListItemText, ListItemAvatar, Avatar, Divider, Tooltip } from '@mui/material';
 import NotificationsIcon from '@mui/icons-material/NotificationsOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../config/firebase';
 import { useAuth } from '../contexts/AuthContext';
-import { registerPushTokenForUser } from '../services/notificationService';
+import { registerPushTokenForUser, notificationIcon } from '../services/notificationService';
 
 export default function GlobalNotificationListener() {
   const { currentUser } = useAuth();
@@ -62,6 +62,7 @@ export default function GlobalNotificationListener() {
         {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
       </Box><Divider />
       {loading ? <SchoolLoader /> : !items.length && !error ? <Typography sx={{ p: 3 }} color="text.secondary">No updates yet. New activity will appear here.</Typography> : <List>{items.map(item => <ListItemButton key={item.id} onClick={() => openNotification(item)} sx={{ alignItems: 'flex-start', bgcolor: item.read ? 'transparent' : 'action.hover' }}>
+        <ListItemAvatar sx={{ minWidth: 52, mt: 0.5 }}><Avatar variant="rounded" src={notificationIcon(item.type)} alt="" sx={{ width: 40, height: 40, borderRadius: '11px' }} /></ListItemAvatar>
         <ListItemText primary={item.title} secondary={<>{item.body}<br />{item.createdAt?.toDate?.().toLocaleString() || 'Just now'}</>} primaryTypographyProps={{ fontWeight: item.read ? 400 : 700 }} secondaryTypographyProps={{ sx: { overflowWrap: 'anywhere' } }} />
       </ListItemButton>)}</List>}
     </Drawer>

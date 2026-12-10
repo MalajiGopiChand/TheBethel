@@ -42,6 +42,8 @@ firebase.initializeApp({
 });
 
 const messaging = firebase.messaging();
+const KINDS = ['attendance', 'dollars', 'homework', 'announcement', 'chat', 'complaint', 'schedule', 'finance', 'student', 'teacher', 'report'];
+const KIND = type => (KINDS.includes(type) ? type : 'default');
 
 // Show notification when a push arrives while app is in background.
 messaging.onBackgroundMessage((payload) => {
@@ -53,8 +55,11 @@ messaging.onBackgroundMessage((payload) => {
   const notificationOptions = {
     body,
     tag: payload?.data?.tag || 'bethel-ams',
-    icon: '/image.png',
-    badge: '/image.png',
+    icon: `/notify/${KIND(payload?.data?.type)}.png`,
+    badge: `/notify/badge-${KIND(payload?.data?.type)}.png`,
+    renotify: true,
+    silent: false,
+    vibrate: [180, 80, 180],
     data: {
       url: payload?.data?.url || '/',
       ...payload?.data

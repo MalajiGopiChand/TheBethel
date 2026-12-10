@@ -39,3 +39,10 @@
 - Firestore rules tests with the emulator and rules deployment (needs your approval).
 - Server-side role checks via custom claims (roles are still read from Firestore documents).
 - Remaining hard-coded admin emails in `App.jsx` and `TeacherDashboard.jsx` should move to a Firestore role or custom claim.
+
+## Session 2026-12-11 (later): notification sound, category icons, swipe back
+
+- Each push now carries its category (`attendance`, `dollars`, `homework`, `announcement`, `chat`, `complaint`, `schedule`, `finance`, `student`, `teacher`, `report`) with a matching colour icon (`public/notify/<kind>.png`) and status-bar badge (`public/notify/badge-<kind>.png`).
+- Sound: pushes ask the OS for its notification sound and vibration (`silent: false`, `renotify`, vibrate pattern; `sound: default` for Android/iOS native tokens). Browsers do not allow a custom sound file for web push. When the app is open, a short two-note chime plays (Web Audio, unlocked on first tap).
+- The staff notification drawer shows the category icon beside each entry.
+- Swipe right from the left edge (28 px) to go back, with an arrow bubble that turns solid when the swipe will commit (90 px). Only active when there is in-app history. Disabled in iPhone Safari outside the installed app, where iOS already provides the gesture. Add `no-swipe-back` to any element that needs its own left-edge drag.
