@@ -132,7 +132,7 @@ const TeacherDashboard = () => {
     setLoadingLogout(true);
     try {
       await logout();
-      navigate('/');
+      navigate('/', { replace: true });
     } catch (error) {
       console.error('Logout error:', error);
     } finally {

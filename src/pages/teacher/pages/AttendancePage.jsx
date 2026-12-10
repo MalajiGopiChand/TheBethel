@@ -285,7 +285,7 @@ const AttendancePage = () => {
               type="date"
               size="small"
               value={attendanceDate}
-              onChange={(e) => { setAttendance({}); setExpectedStatuses({}); setDateParams({ date: e.target.value }); }}
+              onChange={(e) => { setAttendance({}); setExpectedStatuses({}); setDateParams({ date: e.target.value }, { replace: true }); }}
               sx={{ minWidth: 150, flexShrink: 0, bgcolor: 'white', borderRadius: 1 }}
             />
             <FormControl size="small" sx={{ minWidth: 130, flexShrink: 0, bgcolor: 'white', borderRadius: 1 }}>

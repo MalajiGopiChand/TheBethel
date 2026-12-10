@@ -1,6 +1,7 @@
 import SchoolLoader from './components/SchoolLoader';
 import { LaunchReady } from './components/AppLaunch';
-import React, { useEffect, lazy, Suspense } from 'react';
+import React, { useRef, lazy, Suspense } from 'react';
+import RouteExperience, { useRouteTransition } from './components/RouteExperience';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './contexts/AuthContext';
 import { UserRole } from './types';
@@ -54,18 +55,8 @@ function App() {
   const { currentUser, loading, sessionError, retrySession, logout } = useAuth();
   const location = useLocation();
 
-  // Add error boundary for routing issues in PWA mode
-  useEffect(() => {
-    // Handle PWA routing issues - only redirect if we're sure user is not authenticated
-    if (!loading && !currentUser) {
-      const path = window.location.pathname;
-      // Only redirect if on a protected route
-      if (path.startsWith('/teacher/') || path.startsWith('/admin/') || path.startsWith('/parent/')) {
-        // Use navigate instead of window.location to avoid full page reload
-        // This will be handled by the route guards below
-      }
-    }
-  }, [currentUser, loading]);
+  const routeRef = useRef(null);
+  useRouteTransition(routeRef);
 
   if (loading) {
     return (
@@ -93,7 +84,9 @@ function App() {
   return (
     <Box className="page-shell page-glow-background">
 
+      <RouteExperience />
       <PWAInstallPrompt />
+      <div ref={routeRef} className="route-stage">
       <Suspense fallback={<Box sx={{ display: "grid", placeItems: "center", minHeight: "55vh" }}><SchoolLoader role={currentUser?.role} /></Box>}><LaunchReady /><Routes>
       <Route
         path="/"
@@ -560,6 +553,7 @@ function App() {
       />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes></Suspense>
+      </div>
     <SpeedInsights />
     </Box>
   );

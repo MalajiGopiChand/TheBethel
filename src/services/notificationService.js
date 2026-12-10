@@ -1,3 +1,4 @@
+import { requestAppNavigation } from '../components/RouteExperience';
 import { setDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { getToken, deleteToken, onMessage } from 'firebase/messaging';
 import { db, auth, messagingPromise } from '../config/firebase';
@@ -16,7 +17,7 @@ export async function showAppNotification(title, body, options = {}) {
     const registration = await navigator.serviceWorker?.getRegistration('/firebase-cloud-messaging-push-scope');
     if (registration) { await registration.showNotification(title, payload); return true; }
     const notification = new Notification(title, payload);
-    notification.onclick = () => { window.focus(); if (payload.data.url?.startsWith('/') && !payload.data.url.startsWith('//')) window.location.assign(payload.data.url); notification.close(); };
+    notification.onclick = () => { window.focus(); requestAppNavigation(payload.data.url); notification.close(); };
     return true;
   } catch { return false; }
 }

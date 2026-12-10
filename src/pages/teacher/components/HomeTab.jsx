@@ -60,15 +60,8 @@ const HomeTab = () => {
   const [upcomingSchedules, setUpcomingSchedules] = useState([]);
   const [error, setError] = useState(null);
 
-  // Add error boundary for component errors
-  useEffect(() => {
-    const errorHandler = (event) => {
-      console.error('HomeTab error:', event.error);
-      setError(event.error?.message || 'An error occurred');
-    };
-    window.addEventListener('error', errorHandler);
-    return () => window.removeEventListener('error', errorHandler);
-  }, []);
+  // Bumping this re-subscribes every live query instead of reloading the app.
+  const [retryKey, setRetryKey] = useState(0);
 
   // Fetch announcements
   useEffect(() => {
@@ -149,7 +142,7 @@ const HomeTab = () => {
       console.error('Error setting up announcements listener:', err);
       setError('Failed to initialize announcements');
     }
-  }, [currentUser?.name]);
+  }, [currentUser?.name, retryKey]);
 
   // Fetch upcoming schedules
   useEffect(() => {
@@ -194,7 +187,7 @@ const HomeTab = () => {
     } catch (err) {
       console.error('Error setting up schedules listener:', err);
     }
-  }, [currentUser?.name]);
+  }, [currentUser?.name, retryKey]);
 
   const calculateDollarPoints = rewardBalance;
 
@@ -249,7 +242,7 @@ const HomeTab = () => {
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [retryKey]);
 
   const quickActions = [
     {
@@ -313,10 +306,10 @@ const HomeTab = () => {
         </Typography>
         <Button 
           variant="contained" 
-          onClick={() => window.location.reload()} 
+          onClick={() => { setError(null); setRetryKey(key => key + 1); }}
           sx={{ mt: 2 }}
         >
-          Reload Page
+          Try again
         </Button>
       </Box>
     );

@@ -7,9 +7,13 @@ self.addEventListener('notificationclick', (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      const destination = new URL(url);
+      const path = destination.pathname + destination.search + destination.hash;
       for (const client of clientList) {
-        if ('focus' in client) {
-          client.navigate(url);
+        if (!('focus' in client)) continue;
+        // A running app routes in place without reloading; otherwise open a new window.
+        if (client.url.startsWith(self.location.origin)) {
+          client.postMessage({ type: 'NAVIGATE', url: path });
           return client.focus();
         }
       }
