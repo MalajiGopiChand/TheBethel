@@ -66,3 +66,28 @@ export function audienceMatches(person, audience) {
   // Named audiences must never fall back to broadcasting to everyone.
   return Boolean(value) && normalize(person.name) === value;
 }
+
+const studentSection = (studentId, section) => (studentId != null && studentId !== ''
+  ? `/teacher/student-details?id=${encodeURIComponent(studentId)}&section=${section}`
+  : '/teacher/view-students');
+const homeFor = role => (role === 'PARENT' ? '/parent/dashboard' : role === 'ADMIN' ? '/admin/dashboard' : '/teacher/dashboard');
+
+/** Where tapping a notification (or its Open button) lands, per category and recipient role. */
+export function notificationLink(message = {}, role) {
+  const parent = role === 'PARENT';
+  const admin = role === 'ADMIN';
+  switch (message.type) {
+    case 'attendance': return parent ? '/parent/child?section=attendance' : studentSection(message.studentId, 'attendance');
+    case 'dollars': return parent ? '/parent/child?section=dollars' : studentSection(message.studentId, 'dollars');
+    case 'homework': return parent ? '/parent/dashboard?tab=homework' : '/teacher/homework';
+    case 'announcement': return parent ? '/parent/notifications' : admin ? '/admin/notifications' : '/teacher/dashboard';
+    case 'chat': return parent ? homeFor(role) : '/teacher/messaging';
+    case 'complaint': return admin ? '/admin/complaints' : parent ? '/parent/complaints' : homeFor(role);
+    case 'schedule': return parent ? homeFor(role) : '/teacher/schedule';
+    case 'finance': return admin ? '/admin/finance' : homeFor(role);
+    case 'teacher': return admin ? '/admin/verify-teachers' : role === 'TEACHER' ? '/teacher/profile' : homeFor(role);
+    case 'student': return parent ? homeFor(role) : studentSection(message.studentId, 'performance');
+    case 'report': return admin ? '/teacher/teacher-progress' : homeFor(role);
+    default: return homeFor(role);
+  }
+}

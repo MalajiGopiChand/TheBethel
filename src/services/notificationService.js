@@ -53,7 +53,7 @@ if (typeof window !== 'undefined') {
 export async function showAppNotification(title, body, options = {}) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
   const kind = notificationKind(options.type || options.data?.type);
-  const payload = { body, icon: `/notify/${kind}.png`, badge: `/notify/badge-${kind}.png`, tag: options.tag || 'bethel-ams', renotify: true, silent: false, vibrate: [180, 80, 180], data: options.data || {} };
+  const payload = { body, icon: `/notify/${kind}.png`, badge: '/notify/badge-app.png', tag: options.tag || 'bethel-ams', renotify: true, silent: false, vibrate: [180, 80, 180], data: options.data || {} };
   try {
     const registration = await navigator.serviceWorker?.getRegistration('/firebase-cloud-messaging-push-scope');
     if (registration) { await registration.showNotification(title, payload); return true; }

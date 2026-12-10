@@ -2,7 +2,7 @@ import admin from 'firebase-admin';
 
 const logger = console;
 import { createHash } from 'node:crypto';
-import { activityChanges, homeworkMatches, audienceMatches } from './notificationEvents.js';
+import { activityChanges, homeworkMatches, audienceMatches, notificationLink } from './notificationEvents.js';
 if (!admin.apps.length) {
   const account = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   admin.initializeApp(account ? { credential: admin.credential.cert(JSON.parse(account)) } : undefined);
@@ -43,8 +43,7 @@ async function publish(eventId, people, message, actorUid) {
   for (let offset = 0; offset < recipients.length; offset += 50) {
     await Promise.all(recipients.slice(offset, offset + 50).map(async person => {
       const id = eventKey(`${eventId}:${message.type}`);
-      const url = message.type === 'complaint' ? (person.role === 'ADMIN' ? '/admin/complaints' : '/parent/complaints') :
-        message.type === 'chat' ? '/teacher/messaging' : person.role === 'PARENT' ? '/parent/dashboard' : person.role === 'ADMIN' ? '/admin/dashboard' : '/teacher/dashboard';
+      const url = notificationLink(message, person.role);
       try {
         await db.collection('user_notifications').doc(person.uid).collection('items').doc(id).create({
           title: message.title.slice(0, 160), body: message.body.slice(0, 500), type: message.type, url,
@@ -97,7 +96,9 @@ async function notifyStudentActivity(event, before, after, student) {
   if (!changes.length) return;
   const [allParents, team] = await Promise.all([parents(), staff()]);
   const related = allParents.filter(parent => parent.studentId != null && ((student.studentId != null && String(parent.studentId) === String(student.studentId)) || String(parent.studentId) === event.params.studentId));
-  for (const change of changes) {
+  const studentId = student.studentId ?? event.params.studentId;
+  for (const raw of changes) {
+    const change = { ...raw, studentId };
     await publish(event.id, related, change);
     await publish(`${event.id}:staff`, team, { ...change, body: `${after.activityUpdatedByName || 'A staff member'} updated ${change.body}` }, after.activityUpdatedBy);
   }
@@ -163,7 +164,7 @@ export const notifyStudentProfileUpdated = onDocumentWritten(trigger('students/{
   if (before && after && ['name', 'studentId', 'classType', 'place', 'location'].every(key => before[key] === after[key])) return;
   const student = after || before;
   if (!student) return;
-  await publish(event.id, await staff(), { type: 'student', title: after ? (before ? 'Student profile updated' : 'Student added') : 'Student removed', body: `${student.name || 'Student'} (${student.studentId || event.params.studentId})` });
+  await publish(event.id, await staff(), { type: 'student', studentId: after ? (student.studentId ?? event.params.studentId) : undefined, title: after ? (before ? 'Student profile updated' : 'Student added') : 'Student removed', body: `${student.name || 'Student'} (${student.studentId || event.params.studentId})` });
 });
 export const notifyTeacherReportUpdated = onDocumentWritten(trigger('teacherProgress/{id}'), async event => {
   const report = event.data?.after.data();

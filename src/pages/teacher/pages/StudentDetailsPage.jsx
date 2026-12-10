@@ -159,7 +159,8 @@ const StudentDetailsPage = () => {
   }, [studentId, isParentView, parent?.student, parent?.studentError, parent?.loadingStudent]);
 
   useEffect(() => {
-    if (!isParentView || !student) return;
+    // Notification links (?section=attendance|dollars) jump straight to the right card for parents and staff.
+    if (!student) return;
     const section = searchParams.get('section');
     if (!['attendance', 'dollars', 'performance'].includes(section)) return;
     const frame = requestAnimationFrame(() => document.getElementById(`child-${section}`)?.scrollIntoView({ block: 'start', behavior: 'auto' }));
