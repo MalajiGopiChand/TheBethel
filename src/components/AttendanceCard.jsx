@@ -4,25 +4,23 @@ import { Card, Box, Typography, CircularProgress, alpha } from '@mui/material';
 
 const AttendanceCard = ({ data, canEdit }) => {
   // The ring starts empty and fills to today's rate (MUI animates the change).
+  // Hooks run before the early return so their order never changes between renders.
   const [ringShown, setRingShown] = useState(0);
-  if (!data) {
-    return null;
-  }
-
-  const totalStudents = data.totalStudents || 0;
-  const todayPresentCount = data.todayPresentCount || 0;
-  const todayAbsentCount = data.todayAbsentCount || 0;
-  const attendancePercentage = data.attendancePercentage || 0;
-  const attendanceDateLabel = data.attendanceDateLabel || '';
-
-  const progress = totalStudents > 0 
-    ? todayPresentCount / totalStudents 
-    : 0;
+  const totalStudents = data?.totalStudents || 0;
+  const todayPresentCount = data?.todayPresentCount || 0;
+  const todayAbsentCount = data?.todayAbsentCount || 0;
+  const attendancePercentage = data?.attendancePercentage || 0;
+  const attendanceDateLabel = data?.attendanceDateLabel || '';
+  const progress = totalStudents > 0 ? todayPresentCount / totalStudents : 0;
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setRingShown(progress * 100));
     return () => cancelAnimationFrame(frame);
   }, [progress]);
+
+  if (!data) {
+    return null;
+  }
 
   const gradientColors = canEdit 
     ? ['#4A00E0', '#8E2DE2'] 
