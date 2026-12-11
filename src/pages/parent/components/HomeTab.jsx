@@ -13,6 +13,7 @@ import ParentHistoryDialog from './ParentHistoryDialog';
 import ParentAnnouncements from './ParentAnnouncements';
 import { tParent } from '../../../utils/parentI18n';
 import { placeLabel } from '../../../utils/places';
+import CountUp from '../../../components/CountUp';
 
 const initials = name => String(name || '?').trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('');
 
@@ -72,15 +73,15 @@ const HomeTab = ({ student, parentLang = 'te' }) => {
         </div>
         <div className="ph-stats">
           <button type="button" onClick={() => setHistory('attendance')} aria-label={label('Open attendance history', 'హాజరు చరిత్ర చూడండి')}>
-            <span className="ph-ring" style={{ '--rate': `${rate}%` }}><b>{rate}%</b></span>
+            <span className="ph-ring" style={{ '--rate': `${rate}%` }}><b><CountUp value={rate} suffix="%" /></b></span>
             <small><RateIcon />{label('Attendance', 'హాజరు')}</small>
           </button>
           <button type="button" onClick={() => setHistory('points')} aria-label={label('Open dollar history', 'డాలర్ చరిత్ర చూడండి')}>
-            <strong>${student.dollarPoints || 0}</strong>
+            <strong><CountUp value={student.dollarPoints || 0} prefix="$" /></strong>
             <small><DollarIcon />{label('Dollars', 'డాలర్లు')}</small>
           </button>
           <button type="button" onClick={() => setHistory('attendance')} aria-label={label('Open attendance history', 'హాజరు చరిత్ర చూడండి')}>
-            <strong>{student.currentStreak || 0}</strong>
+            <strong><CountUp value={student.currentStreak || 0} /></strong>
             <small><FireIcon />{label('Sunday streak', 'వరుస ఆదివారాలు')}</small>
           </button>
         </div>

@@ -10,6 +10,7 @@ import PodiumSection from '../../../components/PodiumSection';
 import SchoolLoader from '../../../components/SchoolLoader';
 import ActionGrid from '../../../components/ActionGrid';
 import SchoolArtwork from '../../../components/SchoolArtwork';
+import CountUp from '../../../components/CountUp';
 
 export default function AdminHomeTab() {
   const navigate = useNavigate();
@@ -41,12 +42,12 @@ export default function AdminHomeTab() {
   return <section className="admin-home admin-overview-layout" aria-label="School overview">
     <Paper className="sunday-overview">
       <div className="sunday-attendance">
-        <div><Typography fontWeight={750}>Sunday Attendance</Typography><Typography variant="body2">{overview.dateLabel}</Typography><Typography className="attendance-present"><strong>{overview.todayPresentCount}</strong> Present</Typography><Typography variant="body2">{overview.todayAbsentCount} Absent</Typography></div>
-        <div className="attendance-ring" style={{ '--progress': overview.attendancePercentage }} role="img" aria-label={`${overview.attendancePercentage}% attendance`}><strong>{overview.attendancePercentage}%</strong></div>
+        <div><Typography fontWeight={750}>Sunday Attendance</Typography><Typography variant="body2">{overview.dateLabel}</Typography><Typography className="attendance-present"><strong><CountUp value={overview.todayPresentCount} /></strong> Present</Typography><Typography variant="body2"><CountUp value={overview.todayAbsentCount} /> Absent</Typography></div>
+        <div className="attendance-ring" style={{ '--progress': overview.attendancePercentage }} role="img" aria-label={`${overview.attendancePercentage}% attendance`}><strong><CountUp value={overview.attendancePercentage} suffix="%" /></strong></div>
       </div>
       <div className="sunday-mini-stats">
-        <div><PeopleRounded /><span>Total Students<strong>{overview.totalStudents.toLocaleString()}</strong></span></div>
-        <div><BarChartRounded /><span>Attendance Rate<strong>{overview.attendancePercentage}%</strong></span></div>
+        <div><PeopleRounded /><span>Total Students<strong><CountUp value={overview.totalStudents} /></strong></span></div>
+        <div><BarChartRounded /><span>Attendance Rate<strong><CountUp value={overview.attendancePercentage} suffix="%" /></strong></span></div>
       </div>
     </Paper>
     {overview.top.length > 0 ? <PodiumSection topStudents={overview.top} /> : <Alert severity="info" sx={{ mb: 3 }}>Add your first student to start tracking attendance and rewards.</Alert>}

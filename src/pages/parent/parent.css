@@ -259,7 +259,7 @@
   display: grid; gap: 2px; padding: 14px; border-radius: 20px; text-decoration: none; color: #151835;
   background: #fff; border: 1px solid #e3e6fb; box-shadow: var(--shadow); transition: transform .15s ease, box-shadow .15s ease;
 }
-.ph-shortcut:hover { transform: translateY(-2px); }
+
 .ph-shortcut:active { scale: .97; }
 .ph-shortcut b { font-size: .95rem; font-weight: 800; margin-top: 8px; }
 .ph-shortcut small { font-size: .78rem; color: #5a6080; }

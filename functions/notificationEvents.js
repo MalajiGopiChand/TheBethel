@@ -93,3 +93,32 @@ export function notificationLink(message = {}, role) {
     default: return homeFor(role);
   }
 }
+
+const rupees = value => `₹${Math.round(Number(value) || 0).toLocaleString('en-IN')}`;
+const placeName = place => (String(place || '').trim().toLowerCase() === 'gandhiji conly' ? 'Gandhiji Colony' : (place || 'All places'));
+
+/**
+ * Admin-only alert for an offering or expense: who, how much, which category (offering or
+ * expense, place and reason) and the running totals for that place today and this month.
+ * `totals` = { dayTotal, dayCount, monthTotal } for the same type and place after the change.
+ */
+export function financeMessage(before, after, totals = {}) {
+  const record = after || before || {};
+  const kind = record.type === 'expense' ? 'expense' : 'offering';
+  const plural = kind === 'expense' ? 'expenses' : 'offerings';
+  const place = placeName(record.place);
+  const who = record.createdBy || 'A teacher';
+  const month = record.date ? new Date(`${record.date}T00:00:00+05:30`).toLocaleString('en-IN', { month: 'long', timeZone: 'Asia/Kolkata' }) : 'This month';
+  const summary = [
+    `Today at ${place}: ${rupees(totals.dayTotal)} from ${totals.dayCount || 0} ${totals.dayCount === 1 ? kind : plural}`,
+    `${month} total: ${rupees(totals.monthTotal)}`,
+  ].join(' · ');
+  if (!after) {
+    return { type: 'finance', title: `${kind === 'expense' ? 'Expense' : 'Offering'} deleted · ${place}`, body: `${rupees(before.amount)} recorded by ${who} was removed. ${summary}` };
+  }
+  if (before && Number(before.amount) !== Number(after.amount)) {
+    return { type: 'finance', title: `${kind === 'expense' ? 'Expense' : 'Offering'} changed · ${place}`, body: `${rupees(before.amount)} → ${rupees(after.amount)} (${who})${after.reason ? ` · ${after.reason}` : ''}. ${summary}` };
+  }
+  if (before) return null; // Nothing an admin needs to hear about (e.g. a timestamp settling).
+  return { type: 'finance', title: `${rupees(after.amount)} ${kind} · ${place}`, body: `Recorded by ${who}${after.reason ? ` · ${after.reason}` : ''}. ${summary}` };
+}

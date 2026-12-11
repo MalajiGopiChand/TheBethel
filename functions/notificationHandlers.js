@@ -2,7 +2,7 @@ import admin from 'firebase-admin';
 
 const logger = console;
 import { createHash } from 'node:crypto';
-import { activityChanges, homeworkMatches, audienceMatches, notificationLink } from './notificationEvents.js';
+import { activityChanges, homeworkMatches, audienceMatches, notificationLink, financeMessage } from './notificationEvents.js';
 if (!admin.apps.length) {
   const account = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   admin.initializeApp(account ? { credential: admin.credential.cert(JSON.parse(account)) } : undefined);
@@ -180,10 +180,37 @@ export const notifyTeacherApprovalUpdated = onDocumentWritten(trigger('teachers/
     await publish(event.id, [{ uid: after.uid || event.params.id, role: 'TEACHER' }], { type: 'teacher', title: 'Teacher account updated', body: `Your approval status is now ${after.approvalState || (after.isVerified || after.isApproved ? 'approved' : 'pending')}.` });
   }
 });
-async function financeNotice(event) {
-  const record = event.data?.after.data() || event.data?.before.data();
-  if (!record) return;
-  await publish(event.id, (await staff()).filter(person => person.role === 'ADMIN'), { type: 'finance', title: 'Finance record updated', body: `${record.type || 'Finance'} record for ${record.place || 'school'} was ${event.data.after.exists ? 'saved' : 'removed'}.` }, record.recordedBy);
+/** Totals for one place, today and this month, after the change (same collection). */
+async function financeTotals(collectionName, record) {
+  const date = String(record.date || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return {};
+  const month = date.slice(0, 7);
+  const snapshot = await db.collection(collectionName).where('date', '>=', `${month}-01`).where('date', '<=', `${month}-31`).get();
+  const samePlace = value => String(value || '').trim().toLowerCase() === String(record.place || '').trim().toLowerCase();
+  const totals = { dayTotal: 0, dayCount: 0, monthTotal: 0 };
+  for (const item of snapshot.docs) {
+    const entry = item.data();
+    if (!samePlace(entry.place)) continue;
+    const amount = Number(entry.amount) || 0;
+    totals.monthTotal += amount;
+    if (entry.date === date) { totals.dayTotal += amount; totals.dayCount += 1; }
+  }
+  return totals;
 }
-export const notifyOfferingUpdated = onDocumentWritten(trigger('offerings/{id}'), financeNotice);
-export const notifyExpenseUpdated = onDocumentWritten(trigger('expenses/{id}'), financeNotice);
+
+// Offerings and expenses are reported to admins only: who recorded it, the amount,
+// the category (type, place, reason) and the running totals.
+function financeNotice(collectionName) {
+  return async event => {
+    const before = event.data?.before?.exists ? event.data.before.data() : null;
+    const after = event.data?.after?.exists ? event.data.after.data() : null;
+    const record = after || before;
+    if (!record) return;
+    const message = financeMessage(before, after, await financeTotals(collectionName, record));
+    if (!message) return;
+    const admins = (await staff()).filter(person => person.role === 'ADMIN');
+    await publish(event.id, admins, message, after ? record.recordedBy : null);
+  };
+}
+export const notifyOfferingUpdated = onDocumentWritten(trigger('offerings/{id}'), financeNotice('offerings'));
+export const notifyExpenseUpdated = onDocumentWritten(trigger('expenses/{id}'), financeNotice('expenses'));

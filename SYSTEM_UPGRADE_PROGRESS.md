@@ -69,3 +69,8 @@
 - **Spelling**: "Gandhiji Conly" is shown as "Gandhiji Colony" everywhere (`src/utils/places.js`), including exports. Saved records keep the original value so filters, homework matching and exports stay linked; no data migration was needed. No other misspellings were found in the UI text.
 - **Readability**: shared teacher/parent pages always render in light mode (admins in dark mode saw white text on light cards, ~1:1 contrast). Fixed the dark-mode podium winner card, dim dark-mode labels, finance fields with hard-coded white backgrounds, and colours below WCAG AA (success chip green, admin red, calendar "outside" days, avatar green). An automated contrast audit of 22 admin pages (dark) and 16 teacher/parent pages (light) now reports no failures.
 - **Parent home** redesigned with the same features: child card with attendance %, dollars and Sunday streak; last-Sunday status; recent Sundays strip; shortcuts (child details, homework, leaderboard, complaints); recent dollars; announcements. English and Telugu.
+
+## Session 2026-12-11 (afternoon): finance alerts and flowing motion
+
+- **Offering/expense alerts (admins only)** name who recorded it, the amount, the category (offering or expense, place and reason) and the totals for that place today and this month. Edits show old → new amount; deletions say so; no alert when nothing meaningful changed (`financeMessage`, tested).
+- **Flowing motion** for admin, teacher and parent portals: slow drifting colour wash behind pages (transform-only layer), flowing gradient and sheen on the attendance and child cards, rings that fill up, numbers that count up (`CountUp`), slow church-banner drift, shining winner card on the podium, tiles that lift on hover. All of it is off under prefers-reduced-motion.

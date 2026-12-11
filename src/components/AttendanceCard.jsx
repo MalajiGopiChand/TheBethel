@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import CountUp from './CountUp';
 import { Card, Box, Typography, CircularProgress, alpha } from '@mui/material';
 
 const AttendanceCard = ({ data, canEdit }) => {
+  // The ring starts empty and fills to today's rate (MUI animates the change).
+  const [ringShown, setRingShown] = useState(0);
   if (!data) {
     return null;
   }
@@ -16,12 +19,17 @@ const AttendanceCard = ({ data, canEdit }) => {
     ? todayPresentCount / totalStudents 
     : 0;
 
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setRingShown(progress * 100));
+    return () => cancelAnimationFrame(frame);
+  }, [progress]);
+
   const gradientColors = canEdit 
     ? ['#4A00E0', '#8E2DE2'] 
     : ['#6B7280', '#9CA3AF'];
 
   return (
-    <Card
+    <Card className="flow-card"
       className="attendance-overview-card"
       sx={{
         width: '100%',
@@ -82,7 +90,7 @@ const AttendanceCard = ({ data, canEdit }) => {
               mb: 0.5
             }}
           >
-            {todayPresentCount} Present
+            <CountUp value={todayPresentCount} /> Present
           </Typography>
           <Typography
             variant="body1"
@@ -90,7 +98,7 @@ const AttendanceCard = ({ data, canEdit }) => {
               color: alpha('#fff', 0.7)
             }}
           >
-            {todayAbsentCount} Absent
+            <CountUp value={todayAbsentCount} /> Absent
           </Typography>
         </Box>
 
@@ -107,7 +115,7 @@ const AttendanceCard = ({ data, canEdit }) => {
           />
           <CircularProgress
             variant="determinate"
-            value={progress * 100}
+            value={ringShown}
             size={90}
             thickness={8}
             sx={{
@@ -131,7 +139,7 @@ const AttendanceCard = ({ data, canEdit }) => {
                 fontWeight: 'bold'
               }}
             >
-              {attendancePercentage}%
+              <CountUp value={attendancePercentage} suffix="%" />
             </Typography>
             {!canEdit && (
               <Typography

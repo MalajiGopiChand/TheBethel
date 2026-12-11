@@ -301,3 +301,81 @@ img, video { max-width: 100%; }
 @keyframes chatRecBlink { 50% { opacity: 0.25; } }
 .chat-bubble { animation: chatBubbleIn 200ms var(--motion-ease-out) backwards; }
 .chat-rec-dot { animation: chatRecBlink 1s steps(2, start) infinite; }
+
+/* Screen-reader-only text (used by CountUp to announce final numbers). */
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ------------------------------------------------------------------
+   Flowing portal motion (admin, teacher, parent). Gentle, slow, and
+   compositor-friendly: the page wash moves with transform on its own
+   layer; cards flow their gradient; rings fill; podium items float.
+   Everything here is skipped for people who reduce motion.
+------------------------------------------------------------------- */
+@property --progress { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --rate { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
+
+@keyframes bethelWashA { from { transform: translate3d(-4%, -3%, 0) scale(1); } to { transform: translate3d(5%, 4%, 0) scale(1.12); } }
+@keyframes bethelWashB { from { transform: translate3d(4%, 3%, 0) scale(1.08); } to { transform: translate3d(-5%, -2%, 0) scale(1); } }
+@keyframes bethelFlow { from { background-position: 0% 40%; } to { background-position: 100% 60%; } }
+@keyframes bethelSheen { 0%, 62% { background-position: 160% 0; } 100% { background-position: -60% 0; } }
+@keyframes bethelRingFill { from { --progress: 0; } }
+@keyframes bethelRateFill { from { --rate: 0%; } }
+@keyframes bethelHeroDrift { from { transform: scale(1.04) translate3d(-1.2%, 0, 0); } to { transform: scale(1.08) translate3d(1.2%, -1%, 0); } }
+@keyframes bethelFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
+@keyframes bethelSway { 0%, 100% { rotate: -7deg; } 50% { rotate: 7deg; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Slow colour wash drifting behind every portal page. */
+  .school-illustrated:not(.school-auth) { isolation: isolate; }
+  .school-illustrated:not(.school-auth)::before,
+  .school-illustrated:not(.school-auth)::after {
+    content: ''; position: fixed; inset: -15%; z-index: -1; pointer-events: none; will-change: transform;
+  }
+  .school-illustrated:not(.school-auth)::before {
+    background: radial-gradient(38% 30% at 18% 22%, #c9b2ff66, transparent 70%), radial-gradient(30% 26% at 82% 68%, #ffc6e666, transparent 70%);
+    animation: bethelWashA 32s ease-in-out infinite alternate;
+  }
+  .school-illustrated:not(.school-auth)::after {
+    background: radial-gradient(34% 28% at 70% 18%, #b9d4ff59, transparent 70%), radial-gradient(28% 24% at 24% 82%, #d6c2ff59, transparent 70%);
+    animation: bethelWashB 40s ease-in-out infinite alternate;
+  }
+  .school-illustrated.admin-dark::before, .school-illustrated.admin-dark::after { opacity: .35; }
+
+  /* Attendance / child hero cards: the gradient flows and a soft sheen passes over. */
+  .sunday-attendance, .ph-hero, .flow-card {
+    background-size: 220% 220% !important;
+    animation: bethelFlow 12s ease-in-out infinite alternate;
+  }
+  .sunday-attendance { position: relative; overflow: hidden; }
+  .sunday-attendance::after, .ph-hero::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+    background: linear-gradient(105deg, transparent 35%, #ffffff3d 50%, transparent 65%) no-repeat;
+    background-size: 250% 100%;
+    animation: bethelSheen 7s ease-in-out infinite;
+  }
+
+  /* Rings fill up from empty. */
+  .attendance-ring { animation: school-ring-in .8s ease both, bethelRingFill 1.4s cubic-bezier(.22, 1, .36, 1) both; }
+  .ph-ring { animation: bethelRateFill 1.4s cubic-bezier(.22, 1, .36, 1) both; }
+
+  /* Church banner drifts very slowly. */
+  .school-art--hero > img { animation: bethelHeroDrift 26s ease-in-out infinite alternate; transform-origin: 50% 60%; }
+
+  /* Podium: medals sway, the crown floats, the winner's card shines. */
+  .admin-podium-medal { display: inline-block; transform-origin: 50% 0; animation: bethelSway 3.6s ease-in-out infinite; }
+  .admin-podium-item[data-rank='1'] .admin-podium-medal { animation: bethelFloat 2.8s ease-in-out infinite; }
+  .admin-podium-item[data-rank='1'] { position: relative; }
+  .admin-podium-item[data-rank='1']::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(105deg, transparent 38%, #ffffffa6 50%, transparent 62%) no-repeat;
+    background-size: 250% 100%;
+    animation: bethelSheen 5.5s ease-in-out infinite;
+  }
+
+  /* Tiles lift on hover/press; their icon bobs once. */
+  .action-tile, .ph-shortcut { transition: translate .2s var(--motion-ease-out), box-shadow .2s ease; }
+  @media (hover: hover) {
+    .action-tile:hover, .ph-shortcut:hover { translate: 0 -3px; box-shadow: 0 12px 26px #7a52c52b; }
+    .action-tile:hover .MuiAvatar-root, .ph-shortcut:hover .ph-shortcut-icon { animation: bethelFloat .9s ease-in-out 1; }
+  }
+}
