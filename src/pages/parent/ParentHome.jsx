@@ -49,7 +49,7 @@ const ParentHome = () => {
     if (!student) return <Alert severity="info">{parentLang === 'te' ? 'మీ ఖాతాకు విద్యార్థి లింక్ కాలేదు.' : 'No child is linked to your account.'}</Alert>;
 
     const tabs = [
-        <HomeTab student={student} parentLang={parentLang} />,
+        <HomeTab student={student} parentUser={currentUser} parentLang={parentLang} />,
         <HomeworkTab student={student} parentLang={parentLang} />,
         <LeaderboardTab student={student} parentLang={parentLang} />,
         <ProfileTab student={student} parentUser={currentUser} parentLang={parentLang} />

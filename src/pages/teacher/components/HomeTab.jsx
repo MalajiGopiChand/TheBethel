@@ -31,6 +31,7 @@ import {
 import { format } from 'date-fns';
 import { db } from '../../../config/firebase';
 import { useAuth } from '../../../contexts/AuthContext';
+import NotificationSetupCard from '../../../components/NotificationSetupCard';
 import { rewardBalance } from '../../../utils/rewards';
 import AttendanceCard from '../../../components/AttendanceCard';
 import { getDashboardAttendanceStats } from '../../../utils/dashboardAttendance';
@@ -347,6 +348,7 @@ const HomeTab = () => {
       <Container maxWidth="lg" sx={{ px: isMobile ? 1.5 : 2, py: 2 }}>
         {/* Install Banner */}
         <InstallBanner />
+        <NotificationSetupCard currentUser={currentUser} />
         
         {/* Attendance Card */}
         <Box className="teacher-home-attendance" sx={{ mb: 2.5 }}>

@@ -33,6 +33,7 @@ import {
 import { Button } from '@mui/material';
 import { tParent } from '../../../utils/parentI18n';
 import { placeLabel } from '../../../utils/places';
+import NotificationSetupCard from '../../../components/NotificationSetupCard';
 
 const ProfileTab = ({ student, parentUser, parentLang = 'te' }) => {
   const theme = useTheme();
@@ -96,6 +97,7 @@ const ProfileTab = ({ student, parentUser, parentLang = 'te' }) => {
 
   return (
     <Box className="portal-profile" sx={{ pb: 4 }}>
+      <NotificationSetupCard currentUser={parentUser} variant="settings" lang={parentLang === 'te' ? 'te' : 'en'} />
 
       {/* 1. Profile Header Card */}
       <Grow in={true} timeout={250}>

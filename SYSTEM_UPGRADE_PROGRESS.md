@@ -86,3 +86,7 @@
 - Parent sign-up checks the roll number through `/api/account` (`verify-student`), and the parent Leaderboard loads names/classes/dollars for the child's area from `/api/account` (`leaderboard`), so parents never read other children's records.
 - The app works with both the old and new rules, so the site can deploy first and the rules after.
 - Rules tests: `npm run test:rules` (needs Java; starts the Firestore emulator).
+
+### 2. Turning notifications on
+- `NotificationSetupCard` appears on the admin, teacher and parent home screens until notifications are on (can be put off for a week). It handles: not asked yet (Turn on), blocked (how to unblock in Chrome), iPhone in Safari (add to Home Screen first), on (hidden).
+- Settings (admin), My Profile (teacher) and Profile (parent) always show the state, with **Send test** once on (`/api/account` `test-notification` reports how many devices it reached). English and Telugu for parents.

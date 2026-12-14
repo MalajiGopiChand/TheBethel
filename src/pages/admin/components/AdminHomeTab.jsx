@@ -11,9 +11,12 @@ import SchoolLoader from '../../../components/SchoolLoader';
 import ActionGrid from '../../../components/ActionGrid';
 import SchoolArtwork from '../../../components/SchoolArtwork';
 import CountUp from '../../../components/CountUp';
+import NotificationSetupCard from '../../../components/NotificationSetupCard';
+import { useAuth } from '../../../contexts/AuthContext';
 
 export default function AdminHomeTab() {
   const navigate = useNavigate();
+  const { currentUser } = useAuth();
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -40,6 +43,7 @@ export default function AdminHomeTab() {
   if (error) return <Alert severity="error" action={<Button onClick={() => setRetry(value => value + 1)}>Retry</Button>}>{error}</Alert>;
   if (loading) return <SchoolLoader role="admin" />;
   return <section className="admin-home admin-overview-layout" aria-label="School overview">
+    <NotificationSetupCard currentUser={currentUser} />
     <Paper className="sunday-overview">
       <div className="sunday-attendance">
         <div><Typography fontWeight={750}>Sunday Attendance</Typography><Typography variant="body2">{overview.dateLabel}</Typography><Typography className="attendance-present"><strong><CountUp value={overview.todayPresentCount} /></strong> Present</Typography><Typography variant="body2"><CountUp value={overview.todayAbsentCount} /> Absent</Typography></div>

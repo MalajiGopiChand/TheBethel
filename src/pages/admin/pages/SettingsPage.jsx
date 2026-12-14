@@ -25,6 +25,7 @@ import {
 import { handleBackNavigation } from '../../../utils/navigation';
 import { useAppTheme } from '../../../contexts/ThemeContext';
 import AdminAccountsCard from '../components/AdminAccountsCard';
+import NotificationSetupCard from '../../../components/NotificationSetupCard';
 
 const SettingsPage = () => {
   const navigate = useNavigate();
@@ -92,6 +93,7 @@ const SettingsPage = () => {
           </CardContent>
         </Card>
 
+        <Box sx={{ mt: 2 }}><NotificationSetupCard currentUser={currentUser} variant="settings" /></Box>
         {isAdmin && <AdminAccountsCard currentUser={currentUser} />}
         {isAdmin && <Card id="data-reset" sx={{ mt: 2 }}>
           <CardContent>

@@ -14,10 +14,11 @@ import ParentAnnouncements from './ParentAnnouncements';
 import { tParent } from '../../../utils/parentI18n';
 import { placeLabel } from '../../../utils/places';
 import CountUp from '../../../components/CountUp';
+import NotificationSetupCard from '../../../components/NotificationSetupCard';
 
 const initials = name => String(name || '?').trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('');
 
-const HomeTab = ({ student, parentLang = 'te' }) => {
+const HomeTab = ({ student, parentUser, parentLang = 'te' }) => {
   const te = parentLang === 'te';
   const label = (en, telugu) => (te ? telugu : en);
   const locale = te ? 'te-IN' : 'en-IN';
@@ -86,6 +87,8 @@ const HomeTab = ({ student, parentLang = 'te' }) => {
           </button>
         </div>
       </section>
+
+      <NotificationSetupCard currentUser={parentUser} lang={te ? 'te' : 'en'} />
 
       {/* Last Sunday */}
       <button type="button" className={`ph-card ph-last ${latest ? `is-${latest.status}` : ''}`} onClick={() => setHistory('attendance')}>

@@ -29,6 +29,7 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { doc, updateDoc, getDoc } from "../../../services/notifyingFirestore";
 import { db, storage } from '../../../config/firebase';
 import { useAuth } from '../../../contexts/AuthContext';
+import NotificationSetupCard from '../../../components/NotificationSetupCard';
 import { handleBackNavigation } from '../../../utils/navigation';
 
 const TeacherProfilePage = () => {
@@ -209,6 +210,7 @@ const TeacherProfilePage = () => {
       </AppBar>
 
       <Box sx={{ maxWidth: 800, mx: 'auto', p: 2 }}>
+        <NotificationSetupCard currentUser={currentUser} variant="settings" />
         {success && (
           <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess(false)}>
             Profile updated successfully!
