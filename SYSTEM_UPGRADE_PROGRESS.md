@@ -90,3 +90,6 @@
 ### 2. Turning notifications on
 - `NotificationSetupCard` appears on the admin, teacher and parent home screens until notifications are on (can be put off for a week). It handles: not asked yet (Turn on), blocked (how to unblock in Chrome), iPhone in Safari (add to Home Screen first), on (hidden).
 - Settings (admin), My Profile (teacher) and Profile (parent) always show the state, with **Send test** once on (`/api/account` `test-notification` reports how many devices it reached). English and Telugu for parents.
+
+### 3. Backups
+- Settings → **Backup** downloads students, parents, teachers, admins, homework, announcements, timetables, teacher progress, complaints, offerings, expenses and attendance as one JSON file (optionally the live chat). Timestamps are ISO strings. Shows a reminder after 30 days without a backup from that device.
