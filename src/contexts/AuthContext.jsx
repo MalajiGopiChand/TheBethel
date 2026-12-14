@@ -9,8 +9,9 @@ import {
   updateProfile,
   deleteUser
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, query, where, getDocs, collection } from "../services/notifyingFirestore";
+import { doc, getDoc, setDoc } from "../services/notifyingFirestore";
 import { auth, db } from '../config/firebase';
+import { callAccountApi } from '../services/accountApi';
 import { UserRole } from '../types';
 import { mapTeacherDocToCurrentUser } from '../utils/teacherVerification';
 
@@ -52,6 +53,14 @@ export const AuthProvider = ({ children }) => {
         }
         const profile = await Promise.race([
           (async () => {
+            // Admins added in Settings → Admins. Ignored if the rules for this list aren't deployed yet.
+            try {
+              const adminRecord = await getDoc(doc(db, 'admins', user.uid));
+              if (adminRecord.exists()) {
+                const data = adminRecord.data();
+                return { uid: user.uid, name: data.name || user.displayName || 'Admin', email: user.email || data.email || '', phone: data.phone || '', role: UserRole.ADMIN };
+              }
+            } catch { /* fall through to teacher/parent profiles */ }
             const teacher = await getDoc(doc(db, 'teachers', user.uid));
             if (teacher.exists()) return mapTeacherDocToCurrentUser(teacher.data(), user);
             const parent = await getDoc(doc(db, 'parents', user.uid));
@@ -107,14 +116,10 @@ export const AuthProvider = ({ children }) => {
       await updateProfile(user, { displayName: name });
 
       // For parents, verify student exists (Now authenticated)
+      // Parents cannot browse student records, so the server confirms the roll number exists.
       if (role === UserRole.PARENT && studentRollNumber) {
-        const studentsQuery = query(
-          collection(db, 'students'),
-          where('studentId', '==', studentRollNumber.trim())
-        );
-        const studentsSnapshot = await getDocs(studentsQuery);
-        
-        if (studentsSnapshot.empty) {
+        const { exists } = await callAccountApi('verify-student', { studentId: studentRollNumber.trim() });
+        if (!exists) {
           throw new Error('Student roll number not found. Please check with teacher.');
         }
       }

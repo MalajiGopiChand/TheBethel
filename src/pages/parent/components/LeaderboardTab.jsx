@@ -11,14 +11,7 @@ import {
 import {
   EmojiEvents as TrophyIcon
 } from '@mui/icons-material';
-import {
-  collection,
-  getDocs,
-  query,
-  orderBy,
-  onSnapshot
-} from '../../../services/studentData';
-import { db } from '../../../config/firebase';
+import { callAccountApi } from '../../../services/accountApi';
 import { tParent } from '../../../utils/parentI18n';
 import { placeLabel } from '../../../utils/places';
 
@@ -27,61 +20,30 @@ const LeaderboardTab = ({ student, parentLang = 'te' }) => {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
 
+  // Parents get only names, classes and dollars for their child's area from the server;
+  // other children's records (phones, attendance) are not readable from a parent account.
   useEffect(() => {
-    // Helper function to calculate dollar points from rewards array
-    const calculateDollarPoints = (studentData) => {
-      const rewardsList = studentData.rewards || [];
-      let calculatedPoints = 0;
-      for (const reward of rewardsList) {
-        const points = reward?.dollars;
-        if (typeof points === 'number') {
-          calculatedPoints += points;
-        } else if (typeof points === 'string') {
-          calculatedPoints += parseInt(points) || 0;
-        }
+    let active = true;
+    const load = async () => {
+      try {
+        const { students: rows = [] } = await callAccountApi('leaderboard');
+        if (!active) return;
+        setStudents(rows.map(row => ({ ...row, location: row.place })));
+        setFailed(false);
+      } catch (error) {
+        if (active) setFailed(true);
+        console.error('Error fetching leaderboard:', error);
+      } finally {
+        if (active) setLoading(false);
       }
-      return calculatedPoints > 0 ? calculatedPoints : (studentData.dollarPoints || 0);
     };
-
-    // Real-time listener for leaderboard
     setLoading(true);
-    setFailed(false);
-    const leaderboardQuery = query(
-      collection(db, 'students'),
-      orderBy('dollarPoints', 'desc')
-    );
-
-    const unsubscribe = onSnapshot(leaderboardQuery, (snapshot) => {
-      let studentsData = snapshot.docs.map(doc => {
-        const data = doc.data();
-        // Calculate dollar points from rewards array
-        const calculatedPoints = calculateDollarPoints(data);
-        return {
-          id: doc.id,
-          ...data,
-          dollarPoints: calculatedPoints
-        };
-      });
-
-      // Filter out students NOT in the child's specific area ("of only her area only")
-      const childLocation = student?.location || student?.place;
-      if (childLocation) {
-        studentsData = studentsData.filter(s => (s.location || s.place) === childLocation);
-      }
-
-      // Sort by calculated points (in case dollarPoints field is outdated)
-      studentsData.sort((a, b) => (b.dollarPoints || 0) - (a.dollarPoints || 0));
-
-      setStudents(studentsData);
-      setLoading(false);
-    }, (error) => {
-      setFailed(true);
-      console.error('Error fetching leaderboard:', error);
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [student?.location, student?.place]);
+    load();
+    const refresh = () => { if (document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', refresh);
+    const timer = setInterval(refresh, 60000);
+    return () => { active = false; clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
+  }, [student?.studentId]);
 
   const getRankIcon = (rank) => {
     if (rank === 1) return '🥇';

@@ -43,6 +43,8 @@ function authHarness({ invalidRoll = false, failedWrite = false, failedCleanup =
       getDoc: async () => { calls.push('read-profile'); return { exists: () => true }; },
       setDoc: async () => { calls.push('write'); if (failedWrite) throw new Error('write response lost'); },
     },
+    // Parent sign-up asks the server whether the roll number exists.
+    '../services/accountApi': { callAccountApi: async action => (action === 'verify-student' ? { exists: !invalidRoll } : {}) },
     '../config/firebase': { auth, db: {} },
     '../types': { UserRole },
     '../utils/teacherVerification': verification,

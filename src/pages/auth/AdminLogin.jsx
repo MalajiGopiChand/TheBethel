@@ -28,7 +28,7 @@ const AdminLogin = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const { login, error, clearError, currentUser } = useAuth();
+  const { login, logout, error, clearError, currentUser } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -37,6 +37,8 @@ const AdminLogin = () => {
   }, []);
 
   // Redirect if already logged in as admin
+  // Admins are the built-in emails plus anyone added in Settings → Admins (role resolved at sign-in).
+  const attemptedRef = React.useRef(false);
   useEffect(() => {
     if (currentUser) {
       const isAdmin = currentUser.role === UserRole.ADMIN ||
@@ -44,9 +46,13 @@ const AdminLogin = () => {
         currentUser.email === 'premkumartenali@gmail.com';
       if (isAdmin) {
         navigate('/admin/dashboard');
+      } else if (attemptedRef.current) {
+        attemptedRef.current = false;
+        setLoading(false);
+        logout().finally(() => alert('This account does not have admin access. Use the teacher or parent login instead.'));
       }
     }
-  }, [currentUser, navigate]);
+  }, [currentUser, navigate, logout]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -55,16 +61,7 @@ const AdminLogin = () => {
     clearError();
 
     try {
-      // Check if email is admin before attempting login
-      const normalizedEmail = email.trim().toLowerCase();
-      const isAdminEmail = normalizedEmail === 'gop1@gmail.com' || normalizedEmail === 'premkumartenali@gmail.com';
-
-      if (!isAdminEmail) {
-        setLoading(false);
-        alert('Access denied. Admin login is restricted to authorized administrators only.');
-        return;
-      }
-
+      attemptedRef.current = true;
       await login(email.trim().toLowerCase(), password, UserRole.ADMIN);
       // Navigation will happen via useEffect when currentUser updates
     } catch (err) {

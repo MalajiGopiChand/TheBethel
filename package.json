@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "eslint . --report-unused-disable-directives --max-warnings 9999"
+    "lint": "eslint . --report-unused-disable-directives --max-warnings 9999",
+    "test:rules": "npx --yes firebase-tools@13 emulators:exec --only firestore --project bethel-rules-test \"node --test tests/rules/\""
   },
   "dependencies": {
     "@emotion/react": "^11.11.1",
@@ -31,6 +32,7 @@
     "eslint": "^8.55.0",
     "eslint-plugin-react-hooks": "^4.6.0",
     "eslint-plugin-react-refresh": "^0.4.5",
-    "vite": "^5.0.8"
+    "vite": "^5.0.8",
+    "@firebase/rules-unit-testing": "^3.0.4"
   }
 }

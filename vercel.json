@@ -39,6 +39,9 @@
     },
     "api/chat-cleanup.js": {
       "maxDuration": 60
+    },
+    "api/account.js": {
+      "maxDuration": 20
     }
   },
   "crons": [

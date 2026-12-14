@@ -74,3 +74,15 @@
 
 - **Offering/expense alerts (admins only)** name who recorded it, the amount, the category (offering or expense, place and reason) and the totals for that place today and this month. Edits show old → new amount; deletions say so; no alert when nothing meaningful changed (`financeMessage`, tested).
 - **Flowing motion** for admin, teacher and parent portals: slow drifting colour wash behind pages (transform-only layer), flowing gradient and sheen on the attendance and child cards, rings that fill up, numbers that count up (`CountUp`), slow church-banner drift, shining winner card on the podium, tiles that lift on hover. All of it is off under prefers-reduced-motion.
+
+## Session 2026-12-15: security, notifications, backup, Sunday tools, speed
+
+### 1. Security rules (in repo; deploy with `firebase deploy --only firestore:rules`)
+- Parents read only their own child's `students` record (and its website-activity record); staff read all.
+- Parents cannot change the Student ID their account is linked to (admin only).
+- Teachers Live Chat (`chats/**`) is staff-only; messages must be sent as yourself; only the sender or an admin can edit/delete.
+- `teachers` profiles (phone, email) are readable by staff and the teacher; `attendance*` by staff only.
+- Admins can now also be added from **Settings → Admins** (`admins/{uid}`); built-in admin emails still work. Admin login accepts listed admins.
+- Parent sign-up checks the roll number through `/api/account` (`verify-student`), and the parent Leaderboard loads names/classes/dollars for the child's area from `/api/account` (`leaderboard`), so parents never read other children's records.
+- The app works with both the old and new rules, so the site can deploy first and the rules after.
+- Rules tests: `npm run test:rules` (needs Java; starts the Firestore emulator).

@@ -19,7 +19,25 @@ service cloud.firestore {
       let adminByClaim = request.auth != null && 
         request.auth.token.get('admin', false) == true;
       
-      return adminByEmail || adminByClaim;
+      // Admins added from Settings → Admins (no code change needed).
+      let adminByRecord = request.auth != null &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+
+      return adminByEmail || adminByClaim || adminByRecord;
+    }
+
+    function isStaff() {
+      return isAdmin() || isTeacher();
+    }
+
+    // The Student ID (roll number) a parent account is linked to.
+    function parentStudentId() {
+      return get(/databases/$(database)/documents/parents/$(request.auth.uid)).data.get('studentId', '');
+    }
+
+    // A parent may read a student record only when it is their own linked child.
+    function isOwnChild(studentData) {
+      return isParent() && studentData.studentId == parentStudentId();
     }
     
     // Check if user is a Teacher (custom claim or explicitly approved in Firestore)
@@ -80,7 +98,8 @@ service cloud.firestore {
     // 3. CHATS & MESSAGES
     // =========================================================
     match /chats/{chatId} {
-      allow read: if isAuthenticated();
+      // Teachers Live Chat is for teachers and admins only.
+      allow read: if isStaff();
       allow create: if isAdmin() || isTeacher();
       allow update, delete: if isAdmin();
       
@@ -90,13 +109,10 @@ service cloud.firestore {
     }
     
     match /chats/{chatId}/messages/{messageId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated();
-      allow update: if isAuthenticated() && (
-        resource.data.senderId == request.auth.uid || 
-        isAdmin() || 
-        isTeacher()
-      );
+      allow read: if isStaff();
+      allow create: if isStaff() && request.resource.data.senderId == request.auth.uid;
+      // Edit or "delete for everyone": the sender, or an admin.
+      allow update: if isStaff() && (resource.data.senderId == request.auth.uid || isAdmin());
       allow delete: if isAdmin();
     }
 
@@ -116,7 +132,8 @@ service cloud.firestore {
     
     // STUDENTS - Allow admin and teachers full access, parents read-only
     match /students/{studentId} {
-      allow read: if isAuthenticated(); 
+      // Staff see every student; a parent sees only their own child.
+      allow read: if isStaff() || (isAuthenticated() && isOwnChild(resource.data));
       allow create: if isAdmin() || isTeacher();
       allow update: if isAdmin() || isTeacher();
       allow delete: if isAdmin();
@@ -124,7 +141,8 @@ service cloud.firestore {
 
     // TEACHERS - Allow admin full access, teachers can read
     match /teachers/{teacherId} {
-      allow read: if isAuthenticated();
+      // Teacher profiles include phone numbers: staff and the teacher themself only.
+      allow read: if isStaff() || isOwner(teacherId);
       allow create: if isAdmin() || (isOwner(teacherId) &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.role == 'TEACHER' &&
@@ -150,7 +168,7 @@ service cloud.firestore {
       
       // ✅ Allow parents to update their own profile, admin can update any
       allow update: if isAdmin() || (isOwner(parentId) &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['uid', 'role']));
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['uid', 'role', 'studentId']));
       
       // ✅ Only admin can delete
       allow delete: if isAdmin();
@@ -168,12 +186,12 @@ service cloud.firestore {
     // 6. ATTENDANCE & REPORTS
     // =========================================================
     match /attendance/{document=**} {
-      allow read: if isAuthenticated();
+      allow read: if isStaff();
       allow write: if isTeacher() || isAdmin();
     }
     
     match /attendance_summary/{document=**} {
-      allow read: if isAuthenticated();
+      allow read: if isStaff();
       allow write: if isTeacher() || isAdmin();
     }
 
@@ -314,11 +332,19 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow create: if isAdmin() && request.resource.data.createdBy == request.auth.uid;
       match /students/{studentId} {
-        allow read: if isAuthenticated();
+        allow read: if isStaff() || (isParent() &&
+          get(/databases/$(database)/documents/students/$(studentId)).data.get('studentId', '') == parentStudentId());
         allow create, update: if (isAdmin() || isTeacher()) &&
           get(/databases/$(database)/documents/app_settings/website_activity).data.activePeriod == periodId &&
           request.resource.data.keys().hasOnly(['attendance', 'absentDates', 'attendanceByDate', 'rewards', 'dollarPoints', 'currentStreak', 'activityUpdatedBy', 'activityUpdatedByName']);
       }
+    }
+
+    // Admin accounts added in Settings. Only admins manage the list; each admin can read their own entry.
+    match /admins/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create, update: if isAdmin() && request.resource.data.uid == uid;
+      allow delete: if isAdmin() && !isOwner(uid);
     }
 
     // =========================================================

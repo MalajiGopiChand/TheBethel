@@ -17,6 +17,7 @@ export default async function handler(req, res) {
     let user;
     try { user = await admin.auth().verifyIdToken(bearer[1], true); }
     catch { throw fail(401, 'Your session expired. Sign in again.'); }
+    if ((await db.doc(`admins/${user.uid}`).get()).exists) user.admin = true;
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
     const [teacher, parent] = await Promise.all([db.doc(`teachers/${user.uid}`).get(), db.doc(`parents/${user.uid}`).get()]);
     if (body?.action === 'prepare') {

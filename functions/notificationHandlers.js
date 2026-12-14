@@ -25,6 +25,11 @@ async function staff() {
       people.set(uidOf(item), { uid: uidOf(item), name: teacher.name || 'Teacher', role: 'TEACHER' });
     }
   }
+  // Admins added from Settings → Admins.
+  try {
+    const records = await db.collection('admins').get();
+    for (const item of records.docs) people.set(item.id, { uid: item.id, name: item.data().name || 'Admin', role: 'ADMIN' });
+  } catch (error) { logger.warn('Could not read admins collection', { code: error.code }); }
   for (const email of ADMIN_EMAILS) {
     try {
       const user = await admin.auth().getUserByEmail(email);
@@ -214,3 +219,61 @@ function financeNotice(collectionName) {
 }
 export const notifyOfferingUpdated = onDocumentWritten(trigger('offerings/{id}'), financeNotice('offerings'));
 export const notifyExpenseUpdated = onDocumentWritten(trigger('expenses/{id}'), financeNotice('expenses'));
+
+
+/** Sends one test notification to the caller's own devices; returns how many devices it reached. */
+export async function sendTestNotification(person) {
+  const id = `test-${Date.now()}`;
+  const ref = db.collection('user_notifications').doc(person.uid).collection('items').doc(id);
+  await ref.create({
+    title: 'Notifications are working ✅',
+    body: 'This is a test from The Bethel AMS. Attendance, dollars and homework alerts will look like this.',
+    type: 'announcement', url: notificationLink({ type: 'test' }, person.role),
+    createdAt: admin.firestore.FieldValue.serverTimestamp(), read: false,
+  });
+  const devices = await db.collection('pushTokens').where('uid', '==', person.uid).get();
+  await pushOnInboxCreated.run({ data: await ref.get(), params: { uid: person.uid, id } });
+  return devices.size;
+}
+
+// Same rule as the parent app: total of the rewards list, else the stored dollarPoints.
+const rewardTotal = row => {
+  const total = (row.rewards || []).reduce((sum, reward) => sum + (typeof reward?.dollars === 'number' ? reward.dollars : parseInt(reward?.dollars, 10) || 0), 0);
+  return total > 0 ? total : Number(row.dollarPoints) || 0;
+};
+
+// Warm serverless instances reuse this for two minutes so leaderboard views stay cheap on the free plan.
+let studentCache = { at: 0, rows: [] };
+async function cachedStudents() {
+  if (Date.now() - studentCache.at < 120000) return studentCache.rows;
+  const all = await db.collection('students').get();
+  studentCache = { at: Date.now(), rows: all.docs.map(item => ({ id: item.id, ...item.data() })) };
+  return studentCache.rows;
+}
+
+/**
+ * Leaderboard for a parent: only name, class, place and dollars of students at the child's place.
+ * Parents cannot read other students' records directly (phone numbers, attendance).
+ */
+export async function parentLeaderboard(parentUid) {
+  const parent = (await db.doc(`parents/${parentUid}`).get()).data();
+  if (!parent?.studentId) return { child: null, students: [] };
+  const rows = await cachedStudents();
+  const child = rows.find(row => String(row.studentId) === String(parent.studentId)) || rows.find(row => row.id === String(parent.studentId));
+  if (!child) return { child: null, students: [] };
+  const place = String(child.location || child.place || '').trim().toLowerCase();
+  const students = rows
+    .filter(row => !place || String(row.location || row.place || '').trim().toLowerCase() === place)
+    .map(row => ({ id: row.id, name: row.name || 'Student', classType: row.classType || '', place: row.location || row.place || '', dollarPoints: rewardTotal(row) }))
+    .sort((a, b) => b.dollarPoints - a.dollarPoints);
+  return { childId: child.id, students };
+}
+
+/** Whether a Student ID (roll number) exists, for parent sign-up. Reveals nothing else. */
+export async function studentIdExists(studentId) {
+  const id = String(studentId || '').trim();
+  if (!id || id.length > 40) return false;
+  const match = await db.collection('students').where('studentId', '==', id).limit(1).get();
+  if (!match.empty) return true;
+  return /^[A-Za-z0-9_-]+$/.test(id) ? (await db.doc(`students/${id}`).get()).exists : false;
+}

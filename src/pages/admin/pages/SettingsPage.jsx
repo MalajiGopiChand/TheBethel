@@ -24,6 +24,7 @@ import {
 } from '@mui/icons-material';
 import { handleBackNavigation } from '../../../utils/navigation';
 import { useAppTheme } from '../../../contexts/ThemeContext';
+import AdminAccountsCard from '../components/AdminAccountsCard';
 
 const SettingsPage = () => {
   const navigate = useNavigate();
@@ -91,6 +92,7 @@ const SettingsPage = () => {
           </CardContent>
         </Card>
 
+        {isAdmin && <AdminAccountsCard currentUser={currentUser} />}
         {isAdmin && <Card id="data-reset" sx={{ mt: 2 }}>
           <CardContent>
             <Typography variant="h6" gutterBottom>Reset website attendance & dollars</Typography>
